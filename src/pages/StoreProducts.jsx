@@ -20,7 +20,7 @@ import SimpleProductCard from '../components/SimpleProductCard';
 import SortDropdown from '../components/SortDropdown';
 import CartHeaderButton from '../components/CartHeaderButton';
 import useTypewriterPlaceholder, { cleanSearchTitle } from '../hooks/useTypewriterPlaceholder';
-import { getAdButtonText } from '../utils/titleHelpers';
+import { getAdButtonText, renderBilingualTitle } from '../utils/titleHelpers';
 
 const ProductSkeleton = ({ fastMode }) => (
     <div className="bg-white dark:bg-gray-800 rounded-2xl p-3 shadow-sm border border-gray-100 dark:border-gray-700/60 flex flex-col justify-between space-y-2.5 h-full">
@@ -37,7 +37,7 @@ const ProductSkeleton = ({ fastMode }) => (
 );
 
 
-const StoreAdsBanner = ({ ads, t }) => {
+const StoreAdsBanner = ({ ads, t, storeId, store, layout = 'carousel' }) => {
     const [currentSlide, setCurrentSlide] = useState(0);
     const scrollRef = useRef(null);
     const navigate = useNavigate();
@@ -123,6 +123,56 @@ const StoreAdsBanner = ({ ads, t }) => {
 
     if (!ads || ads.length === 0) return null;
 
+    const renderAdSlide = (ad, idx, isRow = false) => (
+        <div
+            key={ad._id || ad.id || idx}
+            onClick={(e) => handleOrderNow(e, ad)}
+            className={isRow
+                ? 'relative w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-sm border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800 cursor-pointer'
+                : 'w-full h-full flex-shrink-0 snap-center relative aspect-[16/9] cursor-pointer'
+            }
+        >
+            <img
+                src={ad.image || `${API_BASE_URL}/ads/${ad._id || ad.id}/image`}
+                alt={ad.title || 'Store Ad'}
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                    e.target.onerror = null;
+                    e.target.src = 'https://placehold.co/800x350?text=Special+Offer';
+                }}
+            />
+            {/* Continuous light sheen shine effect */}
+            <motion.div
+                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none z-[15]"
+                animate={{ x: ['-100%', '150%'] }}
+                transition={{ repeat: Infinity, duration: 2.2, ease: 'linear' }}
+            />
+
+            {/* Action Button (Order Now or Pre Order) in the right side of image: white card, black thick text */}
+            {(() => {
+                const btnText = getAdButtonText(ad);
+                if (!btnText) return null;
+                return (
+                    <button
+                        type="button"
+                        onClick={(e) => handleOrderNow(e, ad)}
+                        className="absolute right-3.5 bottom-3.5 sm:right-4 sm:bottom-4 z-20 bg-white text-black font-extrabold text-[11px] sm:text-[12px] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl shadow-lg flex items-center gap-1.5 select-none active:scale-95 transition-transform cursor-pointer border border-black/5"
+                    >
+                        <span>{btnText === 'Pre Order' ? t('Pre Order') : t('Order Now')}</span>
+                    </button>
+                );
+            })()}
+        </div>
+    );
+
+    if (layout === 'rows') {
+        return (
+            <div className="flex flex-col gap-3.5 w-full">
+                {ads.map((ad, idx) => renderAdSlide(ad, idx, true))}
+            </div>
+        );
+    }
+
     return (
         <div className="relative w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-sm border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800">
             <div
@@ -131,45 +181,7 @@ const StoreAdsBanner = ({ ads, t }) => {
                 className="flex overflow-x-auto scrollbar-hide snap-x snap-mandatory w-full h-full"
                 style={{ scrollSnapType: 'x mandatory' }}
             >
-                {ads.map((ad, idx) => (
-                    <div
-                        key={ad._id || ad.id || idx}
-                        onClick={(e) => handleOrderNow(e, ad)}
-                        className="w-full h-full flex-shrink-0 snap-center relative aspect-[16/9] cursor-pointer"
-                    >
-                        <img
-                            src={ad.image || `${API_BASE_URL}/ads/${ad._id || ad.id}/image`}
-                            alt={ad.title || 'Store Ad'}
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src = 'https://placehold.co/800x350?text=Special+Offer';
-                            }}
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none"></div>
-                        {/* Continuous light sheen shine effect */}
-                        <motion.div
-                            className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none z-[15]"
-                            animate={{ x: ['-100%', '150%'] }}
-                            transition={{ repeat: Infinity, duration: 2.2, ease: 'linear' }}
-                        />
-
-                        {/* Action Button (Order Now or Pre Order) in the right side of image: white card, black thick text */}
-                        {(() => {
-                            const btnText = getAdButtonText(ad);
-                            if (!btnText) return null;
-                            return (
-                                <button
-                                    type="button"
-                                    onClick={(e) => handleOrderNow(e, ad)}
-                                    className="absolute right-3.5 bottom-3.5 sm:right-4 sm:bottom-4 z-20 bg-white text-black font-extrabold text-[11px] sm:text-[12px] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl shadow-lg flex items-center gap-1.5 select-none active:scale-95 transition-transform cursor-pointer border border-black/5"
-                                >
-                                    <span>{btnText === 'Pre Order' ? t('Pre Order') : t('Order Now')}</span>
-                                </button>
-                            );
-                        })()}
-                    </div>
-                ))}
+                {ads.map((ad, idx) => renderAdSlide(ad, idx, false))}
             </div>
 
             {/* Pagination dots if multiple ads */}
@@ -738,10 +750,38 @@ const StoreProducts = () => {
 
                 <div className="pt-[88px]">
 
-                {/* Ads mentioning this store - auto-scroll banner with Order Now tag */}
+                {((loadingProducts || loading.products) && products.length === 0) ? (
+                    <div className="max-w-7xl mx-auto px-4 pt-1 sm:pt-2 pb-4">
+                        <div className={`grid gap-3 sm:gap-4 ${fastMode ? 'grid-cols-2 md:grid-cols-4 lg:grid-cols-6' : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'}`}>
+                            {[...Array(10)].map((_, i) => (
+                                <ProductSkeleton key={i} fastMode={fastMode} />
+                            ))}
+                        </div>
+                    </div>
+                ) : availableStoreProducts.length === 0 ? (
+                    storeAds.length > 0 ? (
+                        <div className="max-w-2xl mx-auto px-4 pt-1 pb-6">
+                            <StoreAdsBanner ads={storeAds} t={t} storeId={storeId} store={store} layout="rows" />
+                        </div>
+                    ) : (
+                        <div className="max-w-7xl mx-auto px-4 py-16 text-center">
+                            <div className="bg-white dark:bg-gray-800 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4 shadow-sm">
+                                <Search className="text-gray-400 dark:text-gray-500" size={32} />
+                            </div>
+                            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+                                {t('No products found')}
+                            </h3>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                                {t('This store has no products yet.')}
+                            </p>
+                        </div>
+                    )
+                ) : (
+                    <>
+                {/* Ads mentioning this store - normal horizontal scroll banner */}
                 {storeAds.length > 0 && (
                     <div className="max-w-2xl mx-auto px-4 mb-3 sm:mb-3.5">
-                        <StoreAdsBanner ads={storeAds} t={t} />
+                        <StoreAdsBanner ads={storeAds} t={t} storeId={storeId} store={store} layout="carousel" />
                     </div>
                 )}
 
@@ -861,9 +901,7 @@ const StoreProducts = () => {
                                             </div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex flex-col gap-0.5">
-                                                    <p className={`font-normal text-gray-800 dark:text-gray-200 truncate text-[13px] tracking-tight leading-tight ${isClosed ? 'opacity-60' : ''}`}>
-                                                        {title}
-                                                    </p>
+                                                    <div className={`font-normal text-gray-800 dark:text-gray-200 text-[13px] tracking-tight leading-tight min-w-0 ${isClosed ? 'opacity-60' : ''}`}>{renderBilingualTitle(title, language, { mainClassName: 'truncate w-full', subClassName: 'text-[11px] text-gray-500 dark:text-gray-400 font-medium' })}</div>
                                                     {(store?.name || product.storeName) && (
                                                         <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate leading-tight font-normal">
                                                             {store?.name || product.storeName}
@@ -1046,6 +1084,8 @@ const StoreProducts = () => {
                     </div>
                 )}
                     </div>
+                    </>
+                )}
                 </div>
             </div>
         </PullToRefreshLayout>

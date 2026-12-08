@@ -17,6 +17,7 @@ import useTypewriterPlaceholder, { cleanSearchTitle } from '../hooks/useTypewrit
 import { isStoreOpen, isProductScheduled, isProductFromActiveStore } from '../utils/storeHelpers';
 import { getCleanCategoryName, areCategoriesMatching, areSubcategoriesMatching, safeDecodeURIComponent } from '../utils/categoryHelpers';
 import { groupProducts } from '../utils/productGrouping';
+import { renderBilingualTitle } from '../utils/titleHelpers';
 import { API_BASE_URL } from '../utils/api';
 
 const CategoryProducts = () => {
@@ -465,9 +466,7 @@ const CategoryProducts = () => {
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex flex-col gap-0.5">
-                                                        <p className={`font-normal text-gray-800 dark:text-gray-200 truncate text-[13px] tracking-tight leading-tight ${isClosed ? 'opacity-60' : ''}`}>
-                                                            {title}
-                                                        </p>
+                                                        <div className={`font-normal text-gray-800 dark:text-gray-200 text-[13px] tracking-tight leading-tight min-w-0 ${isClosed ? 'opacity-60' : ''}`}>{renderBilingualTitle(title, language, { mainClassName: 'truncate w-full', subClassName: 'text-[11px] text-gray-500 dark:text-gray-400 font-medium' })}</div>
                                                         {storeName && (
                                                             <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate leading-tight font-normal">
                                                                 {storeName}

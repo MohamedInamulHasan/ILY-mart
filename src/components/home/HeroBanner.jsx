@@ -169,7 +169,7 @@ const HeroBanner = ({ slides = [], isLoading = false }) => {
                                 if (!btnText) return null;
                                 return (
                                     <>
-                                        <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none z-[5]" />
+                                        {/* Black fade removed for clean full-color ad visual */}
                                         <button
                                             type="button"
                                             onClick={(e) => handleBuy(e, slide)}

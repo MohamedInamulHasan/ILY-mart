@@ -17,14 +17,15 @@ export const groupProducts = (productList, stores = [], options = {}) => {
 
     productList.forEach(p => {
         const fullTitle = p.title?.trim() || 'Unknown Product';
+        const titleWithoutCurly = fullTitle.replace(/\{[^}]*\}/g, '').replace(/\s{2,}/g, ' ').trim();
         let nameKey;
 
         if (exactMatch) {
-            nameKey = fullTitle.toLowerCase();
+            nameKey = titleWithoutCurly.toLowerCase();
         } else {
             // Group by base name (e.g. "Pizza (1kg)" -> "pizza")
-            const bracketIndex = fullTitle.indexOf('(');
-            nameKey = (bracketIndex !== -1 ? fullTitle.substring(0, bracketIndex).trim() : fullTitle).toLowerCase();
+            const bracketIndex = titleWithoutCurly.indexOf('(');
+            nameKey = (bracketIndex !== -1 ? titleWithoutCurly.substring(0, bracketIndex).trim() : titleWithoutCurly).toLowerCase();
         }
 
         // Always group within the same store — never merge products from different stores
@@ -57,8 +58,9 @@ export const groupProducts = (productList, stores = [], options = {}) => {
                 return pStore ? isStoreOpen(pStore) : true;
             });
 
-            // 2. Build "Smart Title" with brackets
-            const baseName = displayProduct.title.split('(')[0].trim();
+            // 2. Build "Smart Title" with brackets and preserve curly tags { ... }
+            const displayTitleWithoutCurly = (displayProduct.title || '').replace(/\{[^}]*\}/g, '').replace(/\s{2,}/g, ' ').trim();
+            const baseName = displayTitleWithoutCurly.split('(')[0].trim();
 
             // Priority for bracket content:
             // a. Explicit bracket from any variant (prefer Tamil)
@@ -78,7 +80,8 @@ export const groupProducts = (productList, stores = [], options = {}) => {
                 bracketText = variantWithTamilTitle.title_ta;
             }
 
-            const groupTitle = bracketText ? `${baseName} (${bracketText})` : baseName;
+            const firstCurlyTag = group.map(p => (p.title || '').match(/\{[^}]+\}/)?.[0]).find(Boolean) || '';
+            const groupTitle = `${bracketText ? `${baseName} (${bracketText})` : baseName}${firstCurlyTag ? ` ${firstCurlyTag}` : ''}`.trim();
 
             // 3. Construct Group Object
             const prices = group.map(p => Number(p.price));

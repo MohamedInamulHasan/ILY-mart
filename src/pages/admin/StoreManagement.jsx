@@ -5,7 +5,7 @@ import { API_BASE_URL, apiService } from '../../utils/api';
 import { openExternalLink } from '../../utils/linkHelper';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { isStoreOpen, formatTime12h, isProductScheduled, isStoreScheduled, formatDeliveryRange } from '../../utils/storeHelpers';
+import { isStoreOpen, formatTime12h, isProductScheduled, isStoreScheduled, formatDeliveryRange, getStoreOperatingSlots } from '../../utils/storeHelpers';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Store,
@@ -35,7 +35,8 @@ import {
     Layers,
     Zap,
     Calendar,
-    Check
+    Check,
+    Truck
 } from 'lucide-react';
 import { compressImage } from '../../utils/imageCompression';
 import { useAuth } from '../../context/AuthContext';
@@ -469,6 +470,10 @@ const StoreManagement = ({
                 openingTime: myStore.openingTime || '09:00',
                 closingTime: myStore.closingTime || '21:00',
                 mobile: myStore.mobile || '',
+                timingType: myStore.timingType || 'daily',
+                deliveryType: myStore.deliveryType || (myStore.timing?.includes('[scheduled]') ? 'scheduled' : 'instant'),
+                deliveryTimes: Array.isArray(myStore.deliveryTimes) && myStore.deliveryTimes.length > 0 ? myStore.deliveryTimes : defaultWorkingSlots,
+                deliveryCharge: myStore.deliveryCharge !== undefined && myStore.deliveryCharge !== null ? myStore.deliveryCharge : 20,
                 category: resolvedCats,
                 location: myStore.location || ''
             });
@@ -511,6 +516,7 @@ const StoreManagement = ({
         timingType: 'daily',
         deliveryType: 'instant',
         deliveryTimes: defaultWorkingSlots,
+        deliveryCharge: 20,
         category: [],
         location: ''
     });
@@ -580,6 +586,7 @@ const StoreManagement = ({
             .map(cat => cat.name);
         const resolvedCats = matchedOfficialCats.length > 0 ? matchedOfficialCats : storeCategories;
 
+        const operatingSlots = store.timingType === 'daily' ? getStoreOperatingSlots(store) : [];
         setStoreForm({
             name: store.name,
             address: store.address || '',
@@ -592,7 +599,8 @@ const StoreManagement = ({
             deliveryType: store.deliveryType || (store.timing?.includes('[scheduled]') ? 'scheduled' : 'instant'),
             deliveryTimes: Array.isArray(store.deliveryTimes) && store.deliveryTimes.length > 0 
                 ? store.deliveryTimes 
-                : defaultWorkingSlots,
+                : (operatingSlots.length > 0 ? operatingSlots : defaultWorkingSlots),
+            deliveryCharge: store.deliveryCharge !== undefined && store.deliveryCharge !== null ? store.deliveryCharge : 20,
             category: resolvedCats,
             location: store.location || ''
         });
@@ -647,7 +655,8 @@ const StoreManagement = ({
             closingTime: storeForm.closingTime,
             timingType: storeForm.timingType,
             deliveryType: storeForm.deliveryType || 'instant',
-            deliveryTimes: storeForm.deliveryTimes || defaultWorkingSlots,
+            deliveryTimes: storeForm.deliveryType === 'scheduled' ? (storeForm.deliveryTimes || defaultWorkingSlots) : [],
+            deliveryCharge: (storeForm.deliveryCharge !== '' && storeForm.deliveryCharge !== undefined && storeForm.deliveryCharge !== null) ? Math.max(0, Number(storeForm.deliveryCharge)) : 20,
 
             image: storeForm.image,
             rating: storeForm.rating || 4.5,
@@ -670,7 +679,7 @@ const StoreManagement = ({
                 await addStore(storeData);
                 alert(t('Store added successfully!'));
             }
-            setStoreForm({ name: '', address: '', mobile: '', image: '', rating: 4.5, openingTime: '09:00', closingTime: '21:00', timingType: 'daily', deliveryType: 'instant', deliveryTimes: defaultWorkingSlots, category: [], location: '' });
+            setStoreForm({ name: '', address: '', mobile: '', image: '', rating: 4.5, openingTime: '09:00', closingTime: '21:00', timingType: 'daily', deliveryType: 'instant', deliveryTimes: defaultWorkingSlots, deliveryCharge: 20, category: [], location: '' });
             setEditingStore(null);
             setView('list');
             setSecurityVerified(false);
@@ -1221,26 +1230,12 @@ const StoreManagement = ({
                 </td>
                 <td className="p-4 font-medium text-gray-900 dark:text-white">
                     <div className="flex flex-col">
-                        {(() => {
-                            const fullTitle = product.title;
-                            const bracketIndex = fullTitle?.indexOf('(');
-
-                            if (bracketIndex !== -1) {
-                                const mainTitle = fullTitle.substring(0, bracketIndex).trim();
-                                const bracketText = fullTitle.substring(bracketIndex).trim();
-                                return (
-                                    <div className="max-w-[150px] sm:max-w-xs">
-                                        <div className="truncate" title={mainTitle}>{mainTitle}</div>
-                                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate" title={bracketText}>{bracketText}</div>
-                                    </div>
-                                );
-                            }
-                            return (
-                                <div className="max-w-[150px] sm:max-w-xs truncate" title={fullTitle}>
-                                    {fullTitle}
-                                </div>
-                            );
-                        })()}
+                        <div className="max-w-[160px] sm:max-w-xs">
+                            {renderBilingualTitle(product.title, language, {
+                                mainClassName: 'truncate',
+                                subClassName: 'text-xs text-gray-500 dark:text-gray-400 truncate'
+                            })}
+                        </div>
                         {product.useTimeLimit && (
                             <div className={`mt-1 text-[10px] font-black uppercase tracking-wider ${isProductScheduled(product) ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                                 <span className="flex items-center gap-1">
@@ -1498,7 +1493,7 @@ const StoreManagement = ({
                         <button
                             onClick={() => {
                                 setEditingStore(null);
-                                setStoreForm({ name: '', address: '', image: '', rating: 4.5, openingTime: '09:00', closingTime: '21:00', mobile: '', category: [], location: '' });
+                                setStoreForm({ name: '', address: '', image: '', rating: 4.5, openingTime: '09:00', closingTime: '21:00', mobile: '', timingType: 'daily', deliveryType: 'instant', deliveryTimes: defaultWorkingSlots, deliveryCharge: 20, category: [], location: '' });
                                 setView('form');
                             }}
                             className="flex items-center gap-2 px-4 py-2 bg-[#2E5A2E] text-white rounded-xl hover:bg-[#1a3d1a] transition-colors font-bold shadow-sm"
@@ -1625,6 +1620,15 @@ const StoreManagement = ({
                                                         <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
                                                             <Clock size={14} className="flex-shrink-0 text-orange-500" />
                                                             <span className="text-[11px]">{store.timingType === 'permanent' ? t('Always Open') : `${formatTime12h(store.openingTime)} - ${formatTime12h(store.closingTime)}`}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                                                            <Truck size={14} className="flex-shrink-0 text-[#2E5A2E] dark:text-[#7CA90E]" />
+                                                            <span className="text-[11px] font-semibold">
+                                                                {t('Delivery Charge')}:{' '}
+                                                                {(store.deliveryCharge !== undefined && store.deliveryCharge !== null ? Number(store.deliveryCharge) : 20) === 0
+                                                                    ? <span className="text-emerald-600 dark:text-emerald-400 font-bold">{t('FREE')}</span>
+                                                                    : <span className="text-gray-800 dark:text-gray-200 font-bold">₹{store.deliveryCharge !== undefined && store.deliveryCharge !== null ? store.deliveryCharge : 20}</span>}
+                                                            </span>
                                                         </div>
                                                     </div>
 
@@ -1973,7 +1977,24 @@ const StoreManagement = ({
                                                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{t('Delivery Time Slots')}</span>
                                                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">{t('Select available delivery slots for this store')}</p>
                                             </div>
-                                            <div className="flex items-center gap-1.5">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                {storeForm.timingType === 'daily' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const opSlots = getStoreOperatingSlots({
+                                                                openingTime: storeForm.openingTime,
+                                                                closingTime: storeForm.closingTime
+                                                            });
+                                                            if (opSlots.length > 0) {
+                                                                setStoreForm(prev => ({ ...prev, deliveryTimes: opSlots }));
+                                                            }
+                                                        }}
+                                                        className="px-2.5 py-1 text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 rounded-lg transition-colors cursor-pointer"
+                                                    >
+                                                        {t('Store Hours')}
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     onClick={() => {
@@ -2053,6 +2074,46 @@ const StoreManagement = ({
                                     placeholder="e.g., 9876543210"
                                     required
                                 />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                    {t('Delivery Charge')} (₹)
+                                </label>
+                                <div className="space-y-2">
+                                    <div className="relative">
+                                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-bold text-sm">₹</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            value={storeForm.deliveryCharge === '' ? '' : storeForm.deliveryCharge}
+                                            onChange={(e) => {
+                                                const raw = e.target.value;
+                                                setStoreForm({ ...storeForm, deliveryCharge: raw === '' ? '' : Math.max(0, Number(raw)) });
+                                            }}
+                                            className="w-full pl-8 pr-4 py-3 rounded-xl border border-gray-100 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-[#2E5A2E] outline-none font-semibold"
+                                            placeholder="20"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {[0, 10, 15, 20, 30, 40, 50].map((amt) => (
+                                            <button
+                                                key={amt}
+                                                type="button"
+                                                onClick={() => setStoreForm({ ...storeForm, deliveryCharge: amt })}
+                                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer border ${
+                                                    Number(storeForm.deliveryCharge) === amt && storeForm.deliveryCharge !== ''
+                                                        ? 'bg-[#2E5A2E] text-white border-[#2E5A2E]'
+                                                        : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:bg-gray-100'
+                                                }`}
+                                            >
+                                                {amt === 0 ? `${t('Free')} (₹0)` : `₹${amt}`}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
                             </div>
 
                             <div>

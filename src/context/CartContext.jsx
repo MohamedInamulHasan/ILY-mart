@@ -9,11 +9,24 @@ import { useData } from './DataContext';
 import { useAuth } from './AuthContext';
 import { useLanguage } from './LanguageContext';
 import { isStoreOpen, calculateDeliveryCharge } from '../utils/storeHelpers';
+import { useStores } from '../hooks/queries/useStores';
 
-const CartContext = createContext();
+const defaultCartContext = {
+    cartItems: [],
+    addToCart: () => false,
+    removeFromCart: () => {},
+    updateQuantity: () => {},
+    clearCart: () => {},
+    cartTotal: 0,
+    cartCount: 0,
+    deliveryCharge: 20,
+    baseDeliveryCharge: 20,
+};
+
+const CartContext = createContext(defaultCartContext);
 
 export const useCart = () => {
-    return useContext(CartContext);
+    return useContext(CartContext) || defaultCartContext;
 };
 
 export const CartProvider = ({ children }) => {
@@ -117,7 +130,10 @@ export const CartProvider = ({ children }) => {
     }, []); // Run once on mount
 
     // NEW: Auto-remove items if store closes or product becomes unavailable
-    const { products, stores, loading } = useData();
+    const { products, stores: dataStores, loading } = useData();
+    const { data: rawQueryStores = [] } = useStores();
+    const queryStores = Array.isArray(rawQueryStores) ? rawQueryStores : (rawQueryStores?.data || []);
+    const stores = (queryStores && queryStores.length > 0) ? queryStores : (dataStores || []);
 
     useEffect(() => {
         // Skip validation if data is still loading to prevent accidental clearing
@@ -299,7 +315,7 @@ export const CartProvider = ({ children }) => {
     const isOnlyFreeProducts = cartItems.length > 0 && cartItems.every(isItemFree);
     const hasGoldProduct = isOnlyFreeProducts;
     const nonFreeItems = cartItems.filter(item => !isItemFree(item));
-    const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : cartItems);
+    const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : cartItems, stores);
     const deliveryCharge = isOnlyFreeProducts ? 0 : baseDeliveryCharge;
 
     const value = {

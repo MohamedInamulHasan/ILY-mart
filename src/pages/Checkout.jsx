@@ -8,7 +8,7 @@ import { safeNavigateBack, markOrderPlaced, registerModalBackHandler } from '../
 import { useData } from '../context/DataContext';
 import { useUserProfile } from '../hooks/queries/useUsers';
 import { renderBilingualTitle, getSelectedUnitDisplay } from '../utils/titleHelpers';
-import { getStoreName, calculateDeliveryCharge, formatDeliveryRange, getAvailableDeliverySlots, isStoreScheduled } from '../utils/storeHelpers';
+import { getStoreName, calculateDeliveryCharge, formatDeliveryRange, getAvailableDeliverySlots, isStoreScheduled, isStoreScheduledForCheckout, getStoreEffectiveDeliverySlots } from '../utils/storeHelpers';
 import { isCategoryPreview } from '../utils/categoryHelpers';
 import { useCategories } from '../hooks/queries/useCategories';
 import { useStores } from '../hooks/queries/useStores';
@@ -133,7 +133,7 @@ const Checkout = () => {
             seenStoreIds.add(String(sId));
 
             const matchedStore = allStores.find(s => String(s._id || s.id) === String(sId));
-            if (matchedStore && isStoreScheduled(matchedStore)) {
+            if (matchedStore && isStoreScheduledForCheckout(matchedStore)) {
                 result.push(matchedStore);
             }
         });
@@ -151,14 +151,7 @@ const Checkout = () => {
     // Delivery slots derived directly from the scheduled store(s) in cart (not from overall settings)
     const storeDeliveryTimes = useMemo(() => {
         if (!scheduledStoresInCart || scheduledStoresInCart.length === 0) return null;
-        const targetStore = scheduledStoresInCart[0];
-        if (Array.isArray(targetStore.deliveryTimes) && targetStore.deliveryTimes.length > 0) {
-            return targetStore.deliveryTimes;
-        }
-        if (Array.isArray(targetStore.scheduleTimes) && targetStore.scheduleTimes.length > 0) {
-            return targetStore.scheduleTimes;
-        }
-        return null;
+        return getStoreEffectiveDeliverySlots(scheduledStoresInCart[0]);
     }, [scheduledStoresInCart]);
 
     const availableDeliverySlots = getAvailableDeliverySlots(storeDeliveryTimes, selectedDatePeriod);
@@ -588,7 +581,7 @@ const Checkout = () => {
                 );
                 const isOnlyFreeProducts = displayItems.length > 0 && displayItems.every(isItemFree);
                 const nonFreeItems = displayItems.filter(item => !isItemFree(item));
-                const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : displayItems);
+                const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : displayItems, allStores);
                 const finalDeliveryCharge = isOnlyFreeProducts ? 0 : baseDeliveryCharge;
 
                 const deliveryTimeParam = isScheduledMode && selectedTimeSlot 
@@ -743,7 +736,7 @@ const Checkout = () => {
     const isOnlyFreeProducts = displayItems.length > 0 && displayItems.every(isItemFree);
     const hasGoldProduct = isOnlyFreeProducts;
     const nonFreeItems = displayItems.filter(item => !isItemFree(item));
-    const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : displayItems);
+    const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : displayItems, allStores);
     const deliveryCharge = isOnlyFreeProducts ? 0 : baseDeliveryCharge;
     const finalTotal = displayTotal + deliveryCharge;
 

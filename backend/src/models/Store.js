@@ -73,6 +73,11 @@ const storeSchema = new mongoose.Schema({
     deliveryTimes: {
         type: [String],
         default: []
+    },
+    deliveryCharge: {
+        type: Number,
+        default: 20,
+        min: 0
     }
 }, {
     timestamps: true,

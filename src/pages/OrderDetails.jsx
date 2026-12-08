@@ -524,7 +524,7 @@ const OrderDetails = () => {
                         <div className="flex justify-between text-gray-500 dark:text-gray-400">
                             <span>{t('Delivery Fee')}</span>
                             {Number(order.shipping) === 0 ? (
-                                (order?.items || []).length > 0 && order.items.every(item => item.isGold || (item.product && item.product.isGold)) ? (
+                                (((order?.items || []).length > 0 && order.items.every(item => item.isGold || (item.product && item.product.isGold))) || (order?.items || []).some(item => { const sId = item.storeId?._id || item.storeId; const matched = stores?.find(s => String(s._id || s.id) === String(sId)); return matched && Number(matched.deliveryCharge) === 0; })) ? (
                                     <div className="text-right">
                                         <span className="text-[#2E5A2E] dark:text-[#CBF9B2] font-bold">{t('FREE')}</span>
                                     </div>
@@ -537,7 +537,7 @@ const OrderDetails = () => {
                                     </div>
                                 )
                             ) : (
-                                <span className="font-medium text-gray-900 dark:text-white">₹{Number(order.shipping || 20).toFixed(0)}</span>
+                                <span className="font-medium text-gray-900 dark:text-white">₹{Number(order.shipping ?? 20).toFixed(0)}</span>
                             )}
                         </div>
                         {order.discount > 0 && (

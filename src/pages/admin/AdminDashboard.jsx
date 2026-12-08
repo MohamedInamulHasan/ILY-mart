@@ -2227,7 +2227,7 @@ const OrderManagement = () => {
                                         </td>
                                         <td className="p-4 font-medium text-gray-900 dark:text-white">₹{(
                                             (order.items?.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0) || 0) +
-                                            (Number(order.shipping) || 20) -
+                                            (order.shipping !== undefined && order.shipping !== null ? Number(order.shipping) : 20) -
                                             (Number(order.discount) || 0)
                                         ).toFixed(0)}</td>
                                         <td className="p-4">

@@ -110,6 +110,9 @@ export const getStore = async (req, res, next) => {
 export const createStore = async (req, res, next) => {
     try {
         if (req.body && req.body.location) { req.body.location = await autoNormalizeStoreLocation(req.body.location); }
+        if (req.body && req.body.deliveryCharge !== undefined && req.body.deliveryCharge !== '') {
+            req.body.deliveryCharge = Math.max(0, Number(req.body.deliveryCharge) || 0);
+        }
         const store = await Store.create(req.body);
 
         invalidateStoreCache();
@@ -130,6 +133,9 @@ export const updateStore = async (req, res, next) => {
         // Prevent overwriting existing image with empty string
         const updateData = { ...req.body };
         if (updateData.location) { updateData.location = await autoNormalizeStoreLocation(updateData.location); }
+        if (updateData.deliveryCharge !== undefined && updateData.deliveryCharge !== '') {
+            updateData.deliveryCharge = Math.max(0, Number(updateData.deliveryCharge) || 0);
+        }
         if (!updateData.image) {
             delete updateData.image;
         }

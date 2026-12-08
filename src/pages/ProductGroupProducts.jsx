@@ -38,8 +38,8 @@ const ProductGroupProducts = () => {
 
     const groupProducts = products
         .filter(product => {
-            const productTitle = (product.title || '').trim();
-            const searchTitle = decodedName.trim();
+            const productTitle = String(product.title || '').replace(/\{[^}]*\}/g, '').replace(/\s{2,}/g, ' ').trim();
+            const searchTitle = String(decodedName || '').replace(/\{[^}]*\}/g, '').replace(/\s{2,}/g, ' ').trim();
             const isExactTitleSearch = searchTitle.includes('(');
 
             let matchesName;
@@ -88,7 +88,7 @@ const ProductGroupProducts = () => {
 
     // Resolved page title
     const pageTitle = (() => {
-        const fullTitle = t(decodedName);
+        const fullTitle = String(t(decodedName) || '').replace(/\{[^}]*\}/g, '').replace(/\s{2,}/g, ' ').trim();
         const bracketIndex = fullTitle.indexOf('(');
         let mainTitle = fullTitle;
         let bracketText = '';
@@ -99,7 +99,7 @@ const ProductGroupProducts = () => {
         } else {
             const firstProduct = groupProducts[0];
             if (firstProduct) {
-                const pTitle = firstProduct.title || '';
+                const pTitle = String(firstProduct.title || '').replace(/\{[^}]*\}/g, '').replace(/\s{2,}/g, ' ').trim();
                 const pTitleTa = firstProduct.title_ta || '';
                 const bMatch = pTitle.match(/\(([^)]+)\)/);
                 if (bMatch) bracketText = bMatch[0];

@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext';
 import { useData } from '../context/DataContext';
 import { renderBilingualTitle, getSelectedUnitDisplay } from '../utils/titleHelpers';
 import { getStoreName, formatDeliveryRange, formatDeliveryRangeFromDate, calculateDeliveryCharge } from '../utils/storeHelpers';
+import { useStores } from '../hooks/queries/useStores';
 import { useLanguage } from '../context/LanguageContext';
 import { API_BASE_URL } from '../utils/api';
 import { openExternalLink } from '../utils/linkHelper';
@@ -21,7 +22,10 @@ const OrderConfirmation = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const { clearCart, cartCount } = useCart();
-    const { addOrder, stores, setIsFooterHidden } = useData();
+    const { addOrder, stores: dataStores, setIsFooterHidden } = useData();
+    const { data: rawQueryStores = [] } = useStores();
+    const queryStores = Array.isArray(rawQueryStores) ? rawQueryStores : (rawQueryStores?.data || []);
+    const stores = (queryStores && queryStores.length > 0) ? queryStores : (dataStores || []);
     const { t, language } = useLanguage();
     const { setUser } = useAuth();
     const queryClient = useQueryClient();
@@ -60,7 +64,7 @@ const OrderConfirmation = () => {
         // Use provided delivery charge or default to 20
         const isOnlyFreeProducts = (cartItems || []).length > 0 && (cartItems || []).every(isItemFree);
         const nonFreeItems = (cartItems || []).filter(item => !isItemFree(item));
-        const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : (cartItems || []));
+        const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : (cartItems || []), stores);
         const computedDeliveryCharge = isOnlyFreeProducts ? 0 : baseDeliveryCharge;
         const finalDeliveryCharge = deliveryCharge !== undefined ? deliveryCharge : computedDeliveryCharge;
 

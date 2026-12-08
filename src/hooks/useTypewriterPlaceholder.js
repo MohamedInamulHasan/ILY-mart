@@ -7,7 +7,7 @@ import { useState, useEffect, useMemo } from 'react';
  */
 export const cleanSearchTitle = (raw, language = 'en') => {
     if (!raw || typeof raw !== 'string') return '';
-    let text = raw.replace(/\[[^\]]+\]/g, '').trim();
+    let text = raw.replace(/\[[^\]]+\]/g, '').replace(/\{[^}]+\}/g, '').trim();
 
     const parenMatch = text.match(/^(.*?)\s*\(\s*(.*?)\s*\)$/);
     if (parenMatch) {

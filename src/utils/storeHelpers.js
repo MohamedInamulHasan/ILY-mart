@@ -222,42 +222,19 @@ export const getCurrentTimeInMinutes = () => {
     return now.getHours() * 60 + now.getMinutes();
 };
 
-// Check if a store is currently open based on opening and closing times
-export const isStoreOpen = (store) => {
-    // If no store is provided (e.g., platform-direct products), assume it's open
-    if (!store) return true;
+// Helper to resolve opening & closing minutes from store object (supports 24h fields & timing string)
+export const getStoreOpenCloseMinutes = (store) => {
+    if (!store) return null;
 
-    // Manual override: if store is manually closed, return false
-    if (store.isManuallyClosed) return false;
-
-    // If timingType is permanent, the store is only closed if manually closed (handled above)
-    if (store.timingType === 'permanent') {
-        return true;
-    }
-
-    // If store has openingTime and closingTime, use those
     if (store.openingTime && store.closingTime) {
-        const currentMinutes = getCurrentTimeInMinutes();
         const openingMinutes = parseTime(store.openingTime);
         const closingMinutes = parseTime(store.closingTime);
-
-        if (openingMinutes === null || closingMinutes === null) {
-            return true; // If parsing fails, assume open
-        }
-
-        // Handle cases where closing time is after midnight (e.g., 02:00)
-        if (closingMinutes < openingMinutes) {
-            // Store is open past midnight
-            return currentMinutes >= openingMinutes || currentMinutes < closingMinutes;
-        } else {
-            // Normal case
-            return currentMinutes >= openingMinutes && currentMinutes < closingMinutes;
+        if (openingMinutes !== null && closingMinutes !== null) {
+            return { openingMinutes, closingMinutes };
         }
     }
 
-    // Fallback: if only timing string exists, try to parse it
     if (store.timing) {
-        // Try to extract times from format like "9:00 AM - 9:00 PM"
         const match = store.timing.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?\s*-\s*(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
         if (match) {
             let openHour = parseInt(match[1]);
@@ -267,7 +244,6 @@ export const isStoreOpen = (store) => {
             const closeMin = parseInt(match[5]);
             const closePeriod = match[6];
 
-            // Convert to 24-hour format
             if (openPeriod && openPeriod.toUpperCase() === 'PM' && openHour !== 12) {
                 openHour += 12;
             } else if (openPeriod && openPeriod.toUpperCase() === 'AM' && openHour === 12) {
@@ -280,20 +256,105 @@ export const isStoreOpen = (store) => {
                 closeHour = 0;
             }
 
-            const currentMinutes = getCurrentTimeInMinutes();
-            const openingMinutes = openHour * 60 + openMin;
-            const closingMinutes = closeHour * 60 + closeMin;
-
-            if (closingMinutes < openingMinutes) {
-                return currentMinutes >= openingMinutes || currentMinutes < closingMinutes;
-            } else {
-                return currentMinutes >= openingMinutes && currentMinutes < closingMinutes;
-            }
+            return {
+                openingMinutes: openHour * 60 + openMin,
+                closingMinutes: closeHour * 60 + closeMin
+            };
         }
     }
 
-    // If we can't determine, assume the store is open
+    return null;
+};
+
+// Check if current time falls within store opening and closing hours
+export const isWithinStoreHours = (store) => {
+    if (!store) return true;
+    if (store.timingType === 'permanent') return true;
+
+    const bounds = getStoreOpenCloseMinutes(store);
+    if (!bounds) return true;
+
+    const { openingMinutes, closingMinutes } = bounds;
+    const currentMinutes = getCurrentTimeInMinutes();
+
+    if (closingMinutes < openingMinutes) {
+        return currentMinutes >= openingMinutes || currentMinutes < closingMinutes;
+    } else if (closingMinutes === openingMinutes) {
+        return true;
+    } else {
+        return currentMinutes >= openingMinutes && currentMinutes < closingMinutes;
+    }
+};
+
+// Stores are NOT marked closed based on opening/closing schedule; users can browse & search anytime
+// Only explicit manual close (isManuallyClosed) closes a store
+export const isStoreOpen = (store) => {
+    if (!store) return true;
+    if (store.isManuallyClosed) return false;
     return true;
+};
+
+// Generate 1-hour schedule slots (e.g. 5 PM - 9 PM -> ['17:00', '18:00', '19:00', '20:00']) from store opening/closing hours
+export const getStoreOperatingSlots = (store) => {
+    const bounds = getStoreOpenCloseMinutes(store);
+    if (!bounds) return [];
+
+    let { openingMinutes, closingMinutes } = bounds;
+    if (closingMinutes === openingMinutes) return [];
+    if (closingMinutes < openingMinutes) {
+        closingMinutes += 24 * 60;
+    }
+
+    const slots = [];
+    let cur = openingMinutes;
+    while (cur + 60 <= closingMinutes) {
+        const normalized = cur % (24 * 60);
+        const h = Math.floor(normalized / 60).toString().padStart(2, '0');
+        const m = (normalized % 60).toString().padStart(2, '0');
+        slots.push(`${h}:${m}`);
+        cur += 60;
+    }
+
+    // Fallback if total duration is < 60 mins
+    if (slots.length === 0 && openingMinutes < closingMinutes) {
+        const h = Math.floor((openingMinutes % (24 * 60)) / 60).toString().padStart(2, '0');
+        const m = (openingMinutes % 60).toString().padStart(2, '0');
+        slots.push(`${h}:${m}`);
+    }
+
+    return slots;
+};
+
+// True if a daily-timed store is currently outside its opening hours (used to show schedule timing in Checkout)
+export const isStoreOutsideHours = (store) => {
+    if (!store) return false;
+    if (store.timingType === 'permanent') return false;
+    return !isWithinStoreHours(store);
+};
+
+// True if store requires schedule timing at checkout (either explicitly scheduled OR currently outside daily hours)
+export const isStoreScheduledForCheckout = (store) => {
+    if (!store) return false;
+    return isStoreScheduled(store) || isStoreOutsideHours(store);
+};
+
+// Resolve the effective delivery slot array for a store at checkout / product details
+export const getStoreEffectiveDeliverySlots = (store) => {
+    if (!store) return null;
+    if (isStoreScheduled(store) && Array.isArray(store.deliveryTimes) && store.deliveryTimes.length > 0) {
+        return store.deliveryTimes;
+    }
+    if (store.timingType !== 'permanent') {
+        const operatingSlots = getStoreOperatingSlots(store);
+        if (operatingSlots.length > 0) return operatingSlots;
+    }
+    if (Array.isArray(store.deliveryTimes) && store.deliveryTimes.length > 0) {
+        return store.deliveryTimes;
+    }
+    if (Array.isArray(store.scheduleTimes) && store.scheduleTimes.length > 0) {
+        return store.scheduleTimes;
+    }
+    return null;
 };
 
 // Check if a product is currently scheduled to be available
@@ -332,11 +393,35 @@ export const getStoreTimeLabel = (store) => {
     return null;
 };
 
-export const calculateDeliveryCharge = (items) => {
+export const calculateDeliveryCharge = (items, stores = []) => {
     try {
         if (!items || !Array.isArray(items) || items.length === 0) return 0;
 
+        const resolveStoreDeliveryCharge = (item) => {
+            if (!item) return null;
+            if (item.storeId && typeof item.storeId === 'object' && item.storeId.deliveryCharge !== undefined && item.storeId.deliveryCharge !== null) {
+                return Number(item.storeId.deliveryCharge);
+            }
+            const rawStoreId = item.storeId?._id || item.storeId || item.product?.storeId?._id || item.product?.storeId;
+            if (rawStoreId && Array.isArray(stores) && stores.length > 0) {
+                const matched = stores.find(s => String(s._id || s.id) === String(rawStoreId));
+                if (matched && matched.deliveryCharge !== undefined && matched.deliveryCharge !== null) {
+                    return Number(matched.deliveryCharge);
+                }
+            }
+            if (item.storeName && Array.isArray(stores) && stores.length > 0) {
+                const cleanName = String(item.storeName).trim().toLowerCase();
+                const matched = stores.find(s => String(s.name || '').trim().toLowerCase() === cleanName);
+                if (matched && matched.deliveryCharge !== undefined && matched.deliveryCharge !== null) {
+                    return Number(matched.deliveryCharge);
+                }
+            }
+            return null;
+        };
+
         const uniqueStoreIds = new Set();
+        let firstResolvedCharge = null;
+
         items.forEach(item => {
             if (!item) return;
             const rawStoreId = item.storeId?._id || item.storeId || item.product?.storeId?._id || item.product?.storeId;
@@ -344,11 +429,18 @@ export const calculateDeliveryCharge = (items) => {
                 const str = typeof rawStoreId === 'object' ? (rawStoreId._id || String(rawStoreId)) : String(rawStoreId);
                 uniqueStoreIds.add(str);
             }
+            if (firstResolvedCharge === null) {
+                const resolved = resolveStoreDeliveryCharge(item);
+                if (resolved !== null && !isNaN(resolved)) {
+                    firstResolvedCharge = Math.max(0, resolved);
+                }
+            }
         });
 
+        const baseCharge = firstResolvedCharge !== null ? firstResolvedCharge : 20;
         const storeCount = uniqueStoreIds.size;
-        if (storeCount <= 1) return 20;
-        return 20 + (storeCount - 1) * 10;
+        if (storeCount <= 1) return baseCharge;
+        return baseCharge + (storeCount - 1) * 10;
     } catch (err) {
         console.warn('calculateDeliveryCharge fallback error:', err);
         return 20;

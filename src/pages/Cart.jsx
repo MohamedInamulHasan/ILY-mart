@@ -10,6 +10,7 @@ import { safeNavigateBack } from '../utils/useBackButton';
 import { renderBilingualTitle, getSelectedUnitDisplay } from '../utils/titleHelpers';
 import { useData } from '../context/DataContext';
 import { calculateDeliveryCharge, getStoreName } from '../utils/storeHelpers';
+import { useStores } from '../hooks/queries/useStores';
 import { API_BASE_URL } from '../utils/api';
 
 const Cart = () => {
@@ -17,7 +18,10 @@ const Cart = () => {
     const { user } = useAuth();
     const { data: userProfile } = useUserProfile(); 
     const { t, language } = useLanguage();
-    const { stores } = useData();
+    const { stores: dataStores } = useData();
+    const { data: rawQueryStores = [] } = useStores();
+    const queryStores = Array.isArray(rawQueryStores) ? rawQueryStores : (rawQueryStores?.data || []);
+    const stores = (queryStores && queryStores.length > 0) ? queryStores : (dataStores || []);
     const navigate = useNavigate();
 
     const currentUser = userProfile?.data || user;
@@ -27,7 +31,7 @@ const Cart = () => {
     const isOnlyFreeProducts = cartItems.length > 0 && cartItems.every(isItemFree);
     const hasGoldProduct = isOnlyFreeProducts;
     const nonFreeItems = cartItems.filter(item => !isItemFree(item));
-    const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : cartItems);
+    const baseDeliveryCharge = calculateDeliveryCharge(nonFreeItems.length > 0 ? nonFreeItems : cartItems, stores);
     const deliveryCharge = isOnlyFreeProducts ? 0 : baseDeliveryCharge;
     const finalTotal = cartTotal + deliveryCharge;
 

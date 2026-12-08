@@ -61,10 +61,20 @@ export const safeNavigateBack = (navigate, fallback = '/') => {
     }
 
     // 3. Navigate back through tracked history stack
+    const isCatalogOrStoreRoute =
+        currentPath.startsWith('/store/') ||
+        currentPath.startsWith('/category/') ||
+        currentPath.startsWith('/main-category') ||
+        currentPath === '/shop';
+
     while (navHistory.length > 1) {
         navHistory.pop(); // remove current page
         const previous = navHistory[navHistory.length - 1];
         if (orderJustPlaced && isOrderFlowRoute(previous)) {
+            continue;
+        }
+        // Prevent back loop: returning from Store/Category/Shop must never bounce back into Product or Group pages
+        if (isCatalogOrStoreRoute && previous && (previous.startsWith('/product-group/') || previous.startsWith('/product/'))) {
             continue;
         }
         if (previous && previous !== currentPath) {
@@ -73,8 +83,8 @@ export const safeNavigateBack = (navigate, fallback = '/') => {
         }
     }
 
-    // 4. Try browser history if idx > 0
-    if (window.history.state && window.history.state.idx > 0) {
+    // 4. Try browser history if idx > 0 (avoid bouncing back into product/group from store/catalog)
+    if (!isCatalogOrStoreRoute && window.history.state && window.history.state.idx > 0) {
         navigate(-1);
         return;
     }
@@ -117,12 +127,25 @@ export const safeNavigateBackFromGroup = (navigate, fallback = '/') => {
         }
     }
 
+    const trimGroupFromHistory = (targetRoute) => {
+        while (navHistory.length > 1) {
+            const top = navHistory[navHistory.length - 1];
+            if (top === targetRoute) break;
+            if (top && (top.startsWith('/product-group/') || top.startsWith('/product/'))) {
+                navHistory.pop();
+            } else {
+                break;
+            }
+        }
+    };
+
     // 2. Check explicitly stored origin path first
     try {
         const originPath = sessionStorage.getItem('groupCardOriginPath') || sessionStorage.getItem('groupCardReturnPath');
         if (originPath && !originPath.startsWith('/product-group/')) {
             sessionStorage.removeItem('groupCardOriginPath');
             sessionStorage.removeItem('groupCardReturnPath');
+            trimGroupFromHistory(originPath);
             navigate(originPath);
             return;
         }
@@ -130,6 +153,7 @@ export const safeNavigateBackFromGroup = (navigate, fallback = '/') => {
 
     // 3. Find the exact previous route in navHistory before any product/group page
     const target = getPreviousNonProductRoute(fallback);
+    trimGroupFromHistory(target);
     navigate(target);
 };
 
