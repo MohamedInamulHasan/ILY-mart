@@ -10,7 +10,7 @@ const SettingsManagement = () => {
         settings,
         updateMaintenanceMode,
         updateMaintenanceMessage,
-        updateDeliverySettings
+        updateGlobalDeliverySettings
     } = useData();
     const { t } = useLanguage();
 
@@ -50,8 +50,8 @@ const SettingsManagement = () => {
                 if (settings.maintenanceMessage !== undefined) {
                     setMaintenanceMessage(settings.maintenanceMessage);
                 }
-                if (Array.isArray(settings.deliveryTimes) && settings.deliveryTimes.length > 0) {
-                    setAllowedSlots(settings.deliveryTimes.filter(s => s !== '__NONE__'));
+                if (Array.isArray(settings.globalDeliveryTimes) && settings.globalDeliveryTimes.length > 0) {
+                    setAllowedSlots(settings.globalDeliveryTimes.filter(s => s !== '__NONE__'));
                 } else {
                     setAllowedSlots(allTimeSlots.map(s => s.id));
                 }
@@ -65,9 +65,9 @@ const SettingsManagement = () => {
                         setMaintenanceMessage(settings.maintenanceMessage);
                     }
                 }
-                if (!isTimingDirty && Array.isArray(settings.deliveryTimes)) {
-                    if (settings.deliveryTimes.length > 0) {
-                        setAllowedSlots(settings.deliveryTimes.filter(s => s !== '__NONE__'));
+                if (!isTimingDirty && Array.isArray(settings.globalDeliveryTimes)) {
+                    if (settings.globalDeliveryTimes.length > 0) {
+                        setAllowedSlots(settings.globalDeliveryTimes.filter(s => s !== '__NONE__'));
                     } else {
                         setAllowedSlots(allTimeSlots.map(s => s.id));
                     }
@@ -147,7 +147,7 @@ const SettingsManagement = () => {
         setSavingTiming(true);
         try {
             const payload = allowedSlots.length > 0 ? allowedSlots : ['__NONE__'];
-            await updateDeliverySettings(payload);
+            await updateGlobalDeliverySettings(payload);
             setIsTimingDirty(false);
             setMessage({ type: 'success', text: t('Global delivery timing settings saved!') });
         } catch (error) {

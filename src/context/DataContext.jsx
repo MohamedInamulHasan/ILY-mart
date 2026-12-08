@@ -62,6 +62,7 @@ export const DataProvider = ({ children }) => {
     // Settings State
     const [settings, setSettings] = useState({
         deliveryTimes: [],
+        globalDeliveryTimes: [],
         deliveryTimingType: 'permanent', // Default to permanent as requested
         maintenanceMode: false, // Default false
         maintenanceMessage: '', // Custom message for maintenance
@@ -965,6 +966,8 @@ export const DataProvider = ({ children }) => {
                 if (detail.deliveryTimingType !== undefined) next.deliveryTimingType = detail.deliveryTimingType;
                 if (detail.delivery_times !== undefined) next.deliveryTimes = detail.delivery_times;
                 if (detail.deliveryTimes !== undefined) next.deliveryTimes = detail.deliveryTimes;
+                if (detail.global_delivery_times !== undefined) next.globalDeliveryTimes = detail.global_delivery_times;
+                if (detail.globalDeliveryTimes !== undefined) next.globalDeliveryTimes = detail.globalDeliveryTimes;
                 return next;
             });
         };
@@ -983,6 +986,7 @@ export const DataProvider = ({ children }) => {
                 // Convert to object
                 const settingsMap = {
                     deliveryTimes: [],
+        globalDeliveryTimes: [],
                     deliveryTimingType: 'permanent',
                     maintenanceMode: false,
                     allCategoryImage: '',
@@ -992,6 +996,7 @@ export const DataProvider = ({ children }) => {
                 if (Array.isArray(response.data)) {
                     response.data.forEach(setting => {
                         if (setting.key === 'delivery_times') settingsMap.deliveryTimes = setting.value;
+                        if (setting.key === 'global_delivery_times') settingsMap.globalDeliveryTimes = setting.value;
                         if (setting.key === 'delivery_timing_type') settingsMap.deliveryTimingType = setting.value;
                         if (setting.key === 'maintenance_mode') settingsMap.maintenanceMode = setting.value;
                         if (setting.key === 'maintenance_message') settingsMap.maintenanceMessage = setting.value;
@@ -1017,6 +1022,20 @@ export const DataProvider = ({ children }) => {
             return false;
         } catch (err) {
             console.error('Failed to update delivery settings:', err);
+            throw err;
+        }
+    };
+
+    const updateGlobalDeliverySettings = async (allowedSlots) => {
+        try {
+            const response = await apiService.settings.update('global_delivery_times', allowedSlots);
+            if (response.success && response.data) {
+                setSettings(prev => ({ ...prev, globalDeliveryTimes: response.data.value }));
+                return true;
+            }
+            return false;
+        } catch (err) {
+            console.error('Failed to update global delivery settings:', err);
             throw err;
         }
     };
@@ -1143,6 +1162,7 @@ export const DataProvider = ({ children }) => {
         toggleSaveProduct,
         settings,           // Export settings
         updateDeliverySettings, // Export update function
+        updateGlobalDeliverySettings,
         updateDeliveryTimingType,
         updateMaintenanceMode,
         updateMaintenanceMessage,

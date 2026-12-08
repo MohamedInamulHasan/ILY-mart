@@ -132,7 +132,7 @@ const Checkout = () => {
             if (!sId || seenStoreIds.has(String(sId))) return;
             seenStoreIds.add(String(sId));
 
-            const matchedStore = allStores.find(s => String(s._id || s.id) === String(sId));
+            const matchedStore = allStores.find(s => String(s._id || s.id) === String(sId)) || (typeof item.storeId === 'object' ? item.storeId : null) || (typeof item.product?.storeId === 'object' ? item.product.storeId : null);
             if (matchedStore && isStoreScheduledForCheckout(matchedStore)) {
                 result.push(matchedStore);
             }
@@ -144,8 +144,8 @@ const Checkout = () => {
     const hasScheduledStoreItem = scheduledStoresInCart.length > 0;
     const availableDeliverySlots = useMemo(() => {
         if (!scheduledStoresInCart || scheduledStoresInCart.length === 0) return [];
-        return getStoreCheckoutSlots(scheduledStoresInCart[0], settings?.deliveryTimes);
-    }, [scheduledStoresInCart, settings?.deliveryTimes]);
+        return getStoreCheckoutSlots(scheduledStoresInCart[0], settings?.globalDeliveryTimes);
+    }, [scheduledStoresInCart, settings?.globalDeliveryTimes]);
     const isScheduledMode = hasScheduledStoreItem && !hasPreviewItems && !isOrderFromAd && availableDeliverySlots.length > 0;
 
     const [deliveryTimingMode, setDeliveryTimingMode] = useState('instant'); // 'instant' | 'scheduled'
