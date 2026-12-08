@@ -60,7 +60,28 @@ export const formatTime12h = (time24) => {
     }
 };
 
-// Convert HH:mm or period|HH:mm to 12-hour range format (e.g., "13:00" -> "1 PM - 2 PM", "today|11:00" -> "Today, 11 AM - 12 PM")
+const formatShortTime12h = (h, m) => {
+    const ampmStr = h >= 12 ? ' PM' : ' AM';
+    const h12 = h % 12 || 12;
+    const mNum = parseInt(m, 10);
+    const mStr = !mNum ? '' : `:${String(mNum).padStart(2, '0')}`;
+    return `${h12}${mStr}${ampmStr}`;
+};
+
+// Format a single 30-min interval from its HH:mm start (e.g., "14:00" -> "2 PM - 2:30 PM", "14:30" -> "2:30 PM - 3 PM")
+export const formatHalfHourRange = (time24) => {
+    if (!time24) return '';
+    const [hours, minutes] = String(time24).split(':');
+    const hStart = parseInt(hours, 10);
+    const mStart = parseInt(minutes, 10) || 0;
+    if (isNaN(hStart)) return '';
+    const endTotal = (hStart * 60 + mStart + 30) % (24 * 60);
+    const hEnd = Math.floor(endTotal / 60);
+    const mEnd = endTotal % 60;
+    return `${formatShortTime12h(hStart, mStart)} - ${formatShortTime12h(hEnd, mEnd)}`;
+};
+
+// Convert HH:mm, HH:mm-HH:mm, or period|HH:mm(-HH:mm) to 12-hour range format
 export const formatDeliveryRange = (time24, language = 'en') => {
     if (!time24 || String(time24).trim().toLowerCase() === 'null' || String(time24).trim().toLowerCase() === 'undefined') return '';
     try {
@@ -78,7 +99,21 @@ export const formatDeliveryRange = (time24, language = 'en') => {
             }
         }
 
-        const [hours, minutes] = String(rawTime).split(':');
+        const rawStr = String(rawTime).trim();
+        if (rawStr.includes('-')) {
+            const [startPart, endPart] = rawStr.split('-');
+            const [sH, sM] = String(startPart).split(':');
+            const [eH, eM] = String(endPart).split(':');
+            const hStart = parseInt(sH, 10);
+            const mStart = parseInt(sM, 10) || 0;
+            const hEnd = parseInt(eH, 10);
+            const mEnd = parseInt(eM, 10) || 0;
+            if (!isNaN(hStart) && !isNaN(hEnd)) {
+                return `${prefix}${formatShortTime12h(hStart, mStart)} - ${formatShortTime12h(hEnd, mEnd)}`;
+            }
+        }
+
+        const [hours, minutes] = rawStr.split(':');
         const hStart = parseInt(hours, 10);
         if (isNaN(hStart)) {
             const trimmed = String(time24).trim();
@@ -87,21 +122,14 @@ export const formatDeliveryRange = (time24, language = 'en') => {
         }
         const hEnd = (hStart + 1) % 24;
 
-        const formatShortTime = (h, m) => {
-            const ampmStr = h >= 12 ? ' PM' : ' AM';
-            const h12 = h % 12 || 12;
-            const mStr = parseInt(m, 10) === 0 ? '' : `:${m}`;
-            return `${h12}${mStr}${ampmStr}`;
-        };
-
-        const range = `${formatShortTime(hStart, minutes)} - ${formatShortTime(hEnd, minutes)}`;
+        const range = `${formatShortTime12h(hStart, minutes)} - ${formatShortTime12h(hEnd, minutes)}`;
         return `${prefix}${range}`;
     } catch (e) {
         return '';
     }
 };
 
-// Convert Date or ISO string or period|HH:mm string to 12-hour range format
+// Convert Date or ISO string or period|HH:mm(-HH:mm) string to 12-hour range format
 export const formatDeliveryRangeFromDate = (date, language = 'en') => {
     if (!date || String(date).trim().toLowerCase() === 'null' || String(date).trim().toLowerCase() === 'undefined') return '';
     try {
@@ -122,14 +150,7 @@ export const formatDeliveryRangeFromDate = (date, language = 'en') => {
         const mStart = d.getMinutes().toString().padStart(2, '0');
         const hEnd = (hStart + 1) % 24;
 
-        const formatShortTime = (h, m) => {
-            const ampmStr = h >= 12 ? ' PM' : ' AM';
-            const h12 = h % 12 || 12;
-            const mStr = parseInt(m, 10) === 0 ? '' : `:${m}`;
-            return `${h12}${mStr}${ampmStr}`;
-        };
-
-        const timeStr = `${formatShortTime(hStart, mStart)} - ${formatShortTime(hEnd, mStart)}`;
+        const timeStr = `${formatShortTime12h(hStart, mStart)} - ${formatShortTime12h(hEnd, mStart)}`;
         if (isTomorrow) {
             return language === 'ta' ? `நாளை, ${timeStr}` : `Tomorrow, ${timeStr}`;
         }
@@ -140,6 +161,38 @@ export const formatDeliveryRangeFromDate = (date, language = 'en') => {
     } catch (e) {
         return '';
     }
+};
+
+// Format an order's delivery timing combining saved range string (e.g., today|14:00-14:30) and Date
+export const formatOrderDeliveryTime = (order, language = 'en') => {
+    if (!order) return '';
+    const rawStr = order.deliveryTime || order.shippingAddress?.deliveryTime || '';
+    const scheduledDate = order.scheduledDeliveryTime;
+
+    if (rawStr && typeof rawStr === 'string' && rawStr.includes('-')) {
+        const rangePart = rawStr.includes('|') ? rawStr.split('|')[1] : rawStr;
+        if (scheduledDate) {
+            const d = new Date(scheduledDate);
+            if (!isNaN(d.getTime())) {
+                const now = new Date();
+                const isToday = d.toDateString() === now.toDateString();
+                const tomorrow = new Date(now);
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                const isTomorrow = d.toDateString() === tomorrow.toDateString();
+                const timeStr = formatDeliveryRange(rangePart, language);
+                if (isTomorrow) {
+                    return language === 'ta' ? `நாளை, ${timeStr}` : `Tomorrow, ${timeStr}`;
+                }
+                if (isToday) {
+                    return language === 'ta' ? `இன்று, ${timeStr}` : `Today, ${timeStr}`;
+                }
+                return timeStr;
+            }
+        }
+        return formatDeliveryRange(rawStr, language);
+    }
+
+    return formatDeliveryRangeFromDate(scheduledDate || rawStr, language);
 };
 
 /**
@@ -332,10 +385,94 @@ export const isStoreOutsideHours = (store) => {
     return !isWithinStoreHours(store);
 };
 
-// True if store requires schedule timing at checkout (either explicitly scheduled OR currently outside daily hours)
+// True if store requires schedule timing at checkout (only when store is currently outside its opening hours)
 export const isStoreScheduledForCheckout = (store) => {
     if (!store) return false;
-    return isStoreScheduled(store) || isStoreOutsideHours(store);
+    return isStoreOutsideHours(store);
+};
+
+// Build schedule delivery slots for a store when outside its opening hours,
+// filtered by Settings global 30-min allowed slots (smart-paired to 1-hour blocks when both halves are enabled).
+export const getStoreCheckoutSlots = (store, globalAllowedSlots = [], nowMinutesOverride = null) => {
+    if (!store || store.timingType === 'permanent') return [];
+
+    const bounds = getStoreOpenCloseMinutes(store);
+    if (!bounds) return [];
+
+    const { openingMinutes, closingMinutes } = bounds;
+    if (openingMinutes === closingMinutes) return [];
+
+    const currentMinutes = nowMinutesOverride !== null ? nowMinutesOverride : getCurrentTimeInMinutes();
+
+    const isWithin = closingMinutes < openingMinutes
+        ? (currentMinutes >= openingMinutes || currentMinutes < closingMinutes)
+        : (currentMinutes >= openingMinutes && currentMinutes < closingMinutes);
+
+    // Store is currently open -> instant order, do NOT show schedule timing
+    if (isWithin) return [];
+
+    // Store is outside hours -> decide Today vs Tomorrow
+    let period = 'today';
+    if (closingMinutes > openingMinutes) {
+        period = currentMinutes >= closingMinutes ? 'tomorrow' : 'today';
+    } else {
+        // Overnight store outside hours means next opening starts later today
+        period = 'today';
+    }
+
+    const hasGlobalConfig = Array.isArray(globalAllowedSlots) && globalAllowedSlots.length > 0;
+    if (hasGlobalConfig && globalAllowedSlots.includes('__NONE__')) {
+        return [];
+    }
+    const allowedSet = hasGlobalConfig
+        ? new Set(globalAllowedSlots.map(s => String(s).trim()))
+        : null;
+
+    const minsToHHMM = (mins) => {
+        const norm = ((mins % 1440) + 1440) % 1440;
+        const h = Math.floor(norm / 60).toString().padStart(2, '0');
+        const m = (norm % 60).toString().padStart(2, '0');
+        return `${h}:${m}`;
+    };
+
+    const effectiveClose = closingMinutes < openingMinutes ? closingMinutes + 1440 : closingMinutes;
+    const blocks = [];
+    let cur = openingMinutes;
+
+    while (cur < effectiveClose) {
+        const bucketStart = Math.floor(cur / 30) * 30;
+        const nextGrid = bucketStart + 30;
+        const end = Math.min(effectiveClose, nextGrid);
+        const bucketId = minsToHHMM(bucketStart);
+
+        if (!allowedSet || allowedSet.has(bucketId)) {
+            blocks.push({ start: cur, end });
+        }
+        cur = end;
+    }
+
+    // Merge consecutive full 30-min halves within the same clock hour (e.g. 09:00-09:30 + 09:30-10:00 -> 09:00-10:00)
+    const merged = [];
+    let i = 0;
+    while (i < blocks.length) {
+        const a = blocks[i];
+        const b = blocks[i + 1];
+        if (
+            b &&
+            a.start % 60 === 0 &&
+            a.end === a.start + 30 &&
+            b.start === a.end &&
+            b.end === b.start + 30
+        ) {
+            merged.push({ start: a.start, end: b.end });
+            i += 2;
+        } else {
+            merged.push(a);
+            i += 1;
+        }
+    }
+
+    return merged.map(slot => `${period}|${minsToHHMM(slot.start)}-${minsToHHMM(slot.end)}`);
 };
 
 // Resolve the effective delivery slot array for a store at checkout / product details

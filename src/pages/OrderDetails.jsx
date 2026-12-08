@@ -9,7 +9,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { safeNavigateBack } from '../utils/useBackButton';
 import { apiService, API_BASE_URL } from '../utils/api';
 import { renderBilingualTitle, getSelectedUnitDisplay } from '../utils/titleHelpers';
-import { getStoreName, formatDeliveryRangeFromDate } from '../utils/storeHelpers';
+import { getStoreName, formatOrderDeliveryTime } from '../utils/storeHelpers';
 import LoadingSpinner from '../components/LoadingSpinner';
 import CancelOrderModal from '../components/CancelOrderModal';
 import { openExternalLink } from '../utils/linkHelper';
@@ -495,7 +495,7 @@ const OrderDetails = () => {
                             const isValidTime = rawTime && String(rawTime).trim().toLowerCase() !== 'null' && String(rawTime).trim().toLowerCase() !== 'undefined' && String(rawTime).trim() !== '';
                             const isScheduled = isValidTime && !String(rawTime).toLowerCase().includes('instant');
                             const timeLabel = isScheduled ? t('Scheduled Delivery') : t('Delivery Time');
-                            const formattedRange = isValidTime ? formatDeliveryRangeFromDate(rawTime, language) : null;
+                            const formattedRange = isValidTime ? formatOrderDeliveryTime(order, language) : null;
                             const timeDisplay = isValidTime ? (formattedRange || rawTime) : t('Not Mentioned');
 
                             return (

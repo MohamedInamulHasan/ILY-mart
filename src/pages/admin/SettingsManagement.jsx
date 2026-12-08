@@ -1,26 +1,45 @@
-import { useState, useEffect } from 'react';
-import { Save, Eye, CheckCircle, AlertCircle, Wrench } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Save, Eye, CheckCircle, AlertCircle, Wrench, Clock, Check } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { formatHalfHourRange } from '../../utils/storeHelpers';
 import MaintenanceScreen from '../../components/MaintenanceScreen';
 
 const SettingsManagement = () => {
     const {
         settings,
         updateMaintenanceMode,
-        updateMaintenanceMessage
+        updateMaintenanceMessage,
+        updateDeliverySettings
     } = useData();
     const { t } = useLanguage();
 
     const [loadingMode, setLoadingMode] = useState(false);
     const [savingMaintenance, setSavingMaintenance] = useState(false);
+    const [savingTiming, setSavingTiming] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
 
     const [maintenanceMode, setMaintenanceMode] = useState(false);
     const [maintenanceMessage, setMaintenanceMessage] = useState('');
     const [hasInitialized, setHasInitialized] = useState(false);
     const [isDirty, setIsDirty] = useState(false);
+    const [isTimingDirty, setIsTimingDirty] = useState(false);
     const [showPreviewModal, setShowPreviewModal] = useState(false);
+
+    const allTimeSlots = useMemo(() => {
+        const slots = [];
+        for (let i = 0; i < 24; i++) {
+            for (let j = 0; j < 60; j += 30) {
+                const hour = i.toString().padStart(2, '0');
+                const minute = j.toString().padStart(2, '0');
+                const id = `${hour}:${minute}`;
+                slots.push({ id, label: formatHalfHourRange(id), hour: i });
+            }
+        }
+        return slots;
+    }, []);
+
+    const [allowedSlots, setAllowedSlots] = useState(() => allTimeSlots.map(s => s.id));
 
     useEffect(() => {
         if (settings && Object.keys(settings).length > 0) {
@@ -31,18 +50,31 @@ const SettingsManagement = () => {
                 if (settings.maintenanceMessage !== undefined) {
                     setMaintenanceMessage(settings.maintenanceMessage);
                 }
-                setHasInitialized(true);
-            } else if (!isDirty) {
-                // Keep synced with background updates only if user hasn't edited the field
-                if (settings.maintenanceMode !== undefined) {
-                    setMaintenanceMode(settings.maintenanceMode);
+                if (Array.isArray(settings.deliveryTimes) && settings.deliveryTimes.length > 0) {
+                    setAllowedSlots(settings.deliveryTimes.filter(s => s !== '__NONE__'));
+                } else {
+                    setAllowedSlots(allTimeSlots.map(s => s.id));
                 }
-                if (settings.maintenanceMessage !== undefined) {
-                    setMaintenanceMessage(settings.maintenanceMessage);
+                setHasInitialized(true);
+            } else {
+                if (!isDirty) {
+                    if (settings.maintenanceMode !== undefined) {
+                        setMaintenanceMode(settings.maintenanceMode);
+                    }
+                    if (settings.maintenanceMessage !== undefined) {
+                        setMaintenanceMessage(settings.maintenanceMessage);
+                    }
+                }
+                if (!isTimingDirty && Array.isArray(settings.deliveryTimes)) {
+                    if (settings.deliveryTimes.length > 0) {
+                        setAllowedSlots(settings.deliveryTimes.filter(s => s !== '__NONE__'));
+                    } else {
+                        setAllowedSlots(allTimeSlots.map(s => s.id));
+                    }
                 }
             }
         }
-    }, [settings, hasInitialized, isDirty]);
+    }, [settings, hasInitialized, isDirty, isTimingDirty, allTimeSlots]);
 
     // Toggle Maintenance On/Off
     const toggleMaintenanceMode = async () => {
@@ -87,6 +119,43 @@ const SettingsManagement = () => {
             setMessage({ type: 'error', text: errText });
         } finally {
             setSavingMaintenance(false);
+            setTimeout(() => setMessage({ type: '', text: '' }), 4000);
+        }
+    };
+
+    const toggleTimingSlot = (slotId) => {
+        setIsTimingDirty(true);
+        setAllowedSlots(prev =>
+            prev.includes(slotId)
+                ? prev.filter(id => id !== slotId)
+                : [...prev, slotId].sort()
+        );
+    };
+
+    const handleTimingPreset = (preset) => {
+        setIsTimingDirty(true);
+        if (preset === 'all') {
+            setAllowedSlots(allTimeSlots.map(s => s.id));
+        } else if (preset === 'clear') {
+            setAllowedSlots([]);
+        } else if (preset === 'working') {
+            setAllowedSlots(allTimeSlots.filter(s => s.hour >= 9 && s.hour < 21).map(s => s.id));
+        }
+    };
+
+    const handleSaveTiming = async () => {
+        setSavingTiming(true);
+        try {
+            const payload = allowedSlots.length > 0 ? allowedSlots : ['__NONE__'];
+            await updateDeliverySettings(payload);
+            setIsTimingDirty(false);
+            setMessage({ type: 'success', text: t('Global delivery timing settings saved!') });
+        } catch (error) {
+            console.error('Error saving timing settings:', error);
+            const errText = error?.response?.data?.message || error?.message || t('Failed to save timing settings.');
+            setMessage({ type: 'error', text: errText });
+        } finally {
+            setSavingTiming(false);
             setTimeout(() => setMessage({ type: '', text: '' }), 4000);
         }
     };
@@ -185,6 +254,89 @@ const SettingsManagement = () => {
                         >
                             {savingMaintenance ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Save size={16} />}
                             <span>{t('Save')}</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Global Delivery Timing List */}
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+                <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                        <div className="p-2.5 rounded-xl bg-emerald-50 text-[#2E5A2E] dark:bg-emerald-900/30 dark:text-emerald-400">
+                            <Clock size={22} />
+                        </div>
+                        <div>
+                            <h3 className="text-base font-black text-gray-900 dark:text-white">{t('Global Delivery Timing List')}</h3>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                                {t('Only selected time slots will appear in the checkout schedule timing list across all stores')}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => handleTimingPreset('all')}
+                            className="px-3 py-1.5 text-xs font-bold bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg transition-colors"
+                        >
+                            {t('All')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleTimingPreset('working')}
+                            className="px-3 py-1.5 text-xs font-bold bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/30 text-[#2E5A2E] dark:text-emerald-300 rounded-lg transition-colors"
+                        >
+                            9 AM – 9 PM
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleTimingPreset('clear')}
+                            className="px-3 py-1.5 text-xs font-bold bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300 rounded-lg transition-colors"
+                        >
+                            {t('Clear')}
+                        </button>
+                    </div>
+                </div>
+
+                <div className="p-5 sm:p-6 space-y-5">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                        {allTimeSlots.map((slot) => {
+                            const isSelected = allowedSlots.includes(slot.id);
+                            return (
+                                <button
+                                    key={slot.id}
+                                    type="button"
+                                    onClick={() => toggleTimingSlot(slot.id)}
+                                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-left text-xs font-bold transition-all ${
+                                        isSelected
+                                            ? 'bg-emerald-50 dark:bg-emerald-900/30 border-[#2E5A2E] text-[#2E5A2E] dark:text-emerald-300 shadow-xs'
+                                            : 'bg-gray-50 dark:bg-gray-700/50 border-gray-200 dark:border-gray-600 text-gray-400 dark:text-gray-400 hover:border-gray-300'
+                                    }`}
+                                >
+                                    <span className="truncate">{slot.label}</span>
+                                    <span className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 ${
+                                        isSelected ? 'bg-[#2E5A2E] text-white' : 'bg-gray-200 dark:bg-gray-600'
+                                    }`}>
+                                        {isSelected && <Check size={11} strokeWidth={3} />}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
+                        <p className="text-xs font-medium text-gray-500">
+                            {allowedSlots.length} / {allTimeSlots.length} {t('slots enabled')}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={handleSaveTiming}
+                            disabled={savingTiming}
+                            className="px-5 py-2.5 bg-[#2E5A2E] text-white text-sm font-bold rounded-xl hover:bg-[#1a3d1a] transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 shrink-0 shadow-sm active:scale-95"
+                        >
+                            {savingTiming ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Save size={16} />}
+                            <span>{t('Save Timing Settings')}</span>
                         </button>
                     </div>
                 </div>

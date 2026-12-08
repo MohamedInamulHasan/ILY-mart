@@ -5,7 +5,7 @@ import { API_BASE_URL, apiService } from '../../utils/api';
 import { openExternalLink } from '../../utils/linkHelper';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { isStoreOpen, formatTime12h, isProductScheduled, isStoreScheduled, formatDeliveryRange, getStoreOperatingSlots } from '../../utils/storeHelpers';
+import { isStoreOpen, formatTime12h, isProductScheduled } from '../../utils/storeHelpers';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Store,
@@ -33,16 +33,13 @@ import {
     ChevronUp,
     FolderTree,
     Layers,
-    Zap,
-    Calendar,
-    Check,
     Truck
 } from 'lucide-react';
 import { compressImage } from '../../utils/imageCompression';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { renderBilingualTitle } from '../../utils/titleHelpers';
-import { useStores, useCreateStore, useUpdateStore, useDeleteStore, useUpdateStoreOrder, storeKeys } from '../../hooks/queries/useStores';
+import { useStores, useCreateStore, useUpdateStore, useDeleteStore, useUpdateStoreOrder } from '../../hooks/queries/useStores';
 import { useProducts, useCreateProduct, useUpdateProduct, useDeleteProduct, useUpdateProductOrder } from '../../hooks/queries/useProducts';
 import { useCategories } from '../../hooks/queries/useCategories';
 import { useOrders } from '../../hooks/queries/useOrders';
@@ -86,9 +83,6 @@ const StoreManagement = ({
     const { data: products = [] } = useProducts();
     const { data: categories = [] } = useCategories();
     const { data: rawOrders = [] } = useOrders();
-
-    // Fast-responsive local state map for instant UI toggle without waiting for network or refresh
-    const [storeDeliveryOverrides, setStoreDeliveryOverrides] = useState({});
 
     // Floating overlay alert state like Delivery Boy
     const [isFloatingEnabled, setIsFloatingEnabled] = useState(() => {
@@ -471,8 +465,6 @@ const StoreManagement = ({
                 closingTime: myStore.closingTime || '21:00',
                 mobile: myStore.mobile || '',
                 timingType: myStore.timingType || 'daily',
-                deliveryType: myStore.deliveryType || (myStore.timing?.includes('[scheduled]') ? 'scheduled' : 'instant'),
-                deliveryTimes: Array.isArray(myStore.deliveryTimes) && myStore.deliveryTimes.length > 0 ? myStore.deliveryTimes : defaultWorkingSlots,
                 deliveryCharge: myStore.deliveryCharge !== undefined && myStore.deliveryCharge !== null ? myStore.deliveryCharge : 20,
                 category: resolvedCats,
                 location: myStore.location || ''
@@ -486,25 +478,6 @@ const StoreManagement = ({
         setView('list');
     };
 
-    const defaultWorkingSlots = [
-        '09:00', '10:00', '11:00', '12:00', '13:00', '14:00',
-        '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'
-    ];
-
-    const allDeliverySlots = useMemo(() => {
-        const slots = [];
-        for (let i = 0; i < 24; i++) {
-            for (let j = 0; j < 60; j += 30) {
-                const hour = i.toString().padStart(2, '0');
-                const minute = j.toString().padStart(2, '0');
-                const timeString = `${hour}:${minute}`;
-                const displayTime = formatDeliveryRange(timeString);
-                slots.push({ id: timeString, label: displayTime, hour: i });
-            }
-        }
-        return slots;
-    }, []);
-
     const [storeForm, setStoreForm] = useState({
         name: '',
         address: '',
@@ -514,8 +487,6 @@ const StoreManagement = ({
         closingTime: '21:00',
         mobile: '',
         timingType: 'daily',
-        deliveryType: 'instant',
-        deliveryTimes: defaultWorkingSlots,
         deliveryCharge: 20,
         category: [],
         location: ''
@@ -586,7 +557,6 @@ const StoreManagement = ({
             .map(cat => cat.name);
         const resolvedCats = matchedOfficialCats.length > 0 ? matchedOfficialCats : storeCategories;
 
-        const operatingSlots = store.timingType === 'daily' ? getStoreOperatingSlots(store) : [];
         setStoreForm({
             name: store.name,
             address: store.address || '',
@@ -596,10 +566,6 @@ const StoreManagement = ({
             closingTime: store.closingTime || '21:00',
             mobile: store.mobile || '',
             timingType: store.timingType || 'daily',
-            deliveryType: store.deliveryType || (store.timing?.includes('[scheduled]') ? 'scheduled' : 'instant'),
-            deliveryTimes: Array.isArray(store.deliveryTimes) && store.deliveryTimes.length > 0 
-                ? store.deliveryTimes 
-                : (operatingSlots.length > 0 ? operatingSlots : defaultWorkingSlots),
             deliveryCharge: store.deliveryCharge !== undefined && store.deliveryCharge !== null ? store.deliveryCharge : 20,
             category: resolvedCats,
             location: store.location || ''
@@ -654,8 +620,6 @@ const StoreManagement = ({
             openingTime: storeForm.openingTime,
             closingTime: storeForm.closingTime,
             timingType: storeForm.timingType,
-            deliveryType: storeForm.deliveryType || 'instant',
-            deliveryTimes: storeForm.deliveryType === 'scheduled' ? (storeForm.deliveryTimes || defaultWorkingSlots) : [],
             deliveryCharge: (storeForm.deliveryCharge !== '' && storeForm.deliveryCharge !== undefined && storeForm.deliveryCharge !== null) ? Math.max(0, Number(storeForm.deliveryCharge)) : 20,
 
             image: storeForm.image,
@@ -679,7 +643,7 @@ const StoreManagement = ({
                 await addStore(storeData);
                 alert(t('Store added successfully!'));
             }
-            setStoreForm({ name: '', address: '', mobile: '', image: '', rating: 4.5, openingTime: '09:00', closingTime: '21:00', timingType: 'daily', deliveryType: 'instant', deliveryTimes: defaultWorkingSlots, deliveryCharge: 20, category: [], location: '' });
+            setStoreForm({ name: '', address: '', mobile: '', image: '', rating: 4.5, openingTime: '09:00', closingTime: '21:00', timingType: 'daily', deliveryCharge: 20, category: [], location: '' });
             setEditingStore(null);
             setView('list');
             setSecurityVerified(false);
@@ -847,65 +811,6 @@ const StoreManagement = ({
             console.error('Error toggling store active status:', error);
             queryClient.invalidateQueries(['products']);
             alert(t('Failed to update store status.'));
-        }
-    };
-
-    const handleToggleStoreDeliveryType = async (store) => {
-        const sId = store.id || store._id;
-        const currentlyScheduled = storeDeliveryOverrides[sId] !== undefined
-            ? storeDeliveryOverrides[sId] === 'scheduled'
-            : isStoreScheduled(store);
-        const newDeliveryType = currentlyScheduled ? 'instant' : 'scheduled';
-        const rawTiming = (store.timing || '9:00 AM - 9:00 PM').replace(/\s*\[scheduled\]/g, '').trim();
-        const newTiming = newDeliveryType === 'scheduled' ? `${rawTiming} [scheduled]` : rawTiming;
-
-        // 1. Instant synchronous local state update (0ms instant UI flip)
-        setStoreDeliveryOverrides(prev => ({ ...prev, [sId]: newDeliveryType }));
-
-        // 2. Also mutate the store object directly in-place so all references reflect it immediately
-        store.deliveryType = newDeliveryType;
-        store.timing = newTiming;
-
-        // 3. Update React Query store lists cache immediately
-        const updateStoreList = (old) => {
-            if (!Array.isArray(old)) return old;
-            return old.map(s => {
-                if (String(s._id || s.id) === String(sId)) {
-                    return { ...s, deliveryType: newDeliveryType, timing: newTiming };
-                }
-                return s;
-            });
-        };
-        queryClient.setQueryData(storeKeys.lists(), updateStoreList);
-        queryClient.setQueriesData({ queryKey: storeKeys.all }, (old) => {
-            if (Array.isArray(old)) return updateStoreList(old);
-            if (old && Array.isArray(old.data)) return { ...old, data: updateStoreList(old.data) };
-            return old;
-        });
-
-        // 4. Update localStorage cache so refresh/reloads retain the new state
-        try {
-            const raw = localStorage.getItem('homly_cached_stores_v1');
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed)) {
-                    const updated = updateStoreList(parsed);
-                    localStorage.setItem('homly_cached_stores_v1', JSON.stringify(updated));
-                }
-            }
-        } catch (e) {}
-
-        // 5. Persist to backend without disruptive refetch
-        try {
-            await apiService.updateStore(sId, {
-                deliveryType: newDeliveryType,
-                timing: newTiming
-            });
-        } catch (error) {
-            console.error('Error toggling store delivery type:', error);
-            setStoreDeliveryOverrides(prev => ({ ...prev, [sId]: currentlyScheduled ? 'scheduled' : 'instant' }));
-            queryClient.invalidateQueries({ queryKey: storeKeys.all });
-            alert(t('Failed to update delivery timing mode.'));
         }
     };
 
@@ -1493,7 +1398,7 @@ const StoreManagement = ({
                         <button
                             onClick={() => {
                                 setEditingStore(null);
-                                setStoreForm({ name: '', address: '', image: '', rating: 4.5, openingTime: '09:00', closingTime: '21:00', mobile: '', timingType: 'daily', deliveryType: 'instant', deliveryTimes: defaultWorkingSlots, deliveryCharge: 20, category: [], location: '' });
+                                setStoreForm({ name: '', address: '', image: '', rating: 4.5, openingTime: '09:00', closingTime: '21:00', mobile: '', timingType: 'daily', deliveryCharge: 20, category: [], location: '' });
                                 setView('form');
                             }}
                             className="flex items-center gap-2 px-4 py-2 bg-[#2E5A2E] text-white rounded-xl hover:bg-[#1a3d1a] transition-colors font-bold shadow-sm"
@@ -1631,47 +1536,6 @@ const StoreManagement = ({
                                                             </span>
                                                         </div>
                                                     </div>
-
-                                                    {/* Delivery Mode Toggle: Instant Delivery vs Schedule Timing */}
-                                                    {(() => {
-                                                        const sId = store.id || store._id;
-                                                        const isScheduled = storeDeliveryOverrides[sId] !== undefined
-                                                            ? storeDeliveryOverrides[sId] === 'scheduled'
-                                                            : isStoreScheduled(store);
-                                                        return (
-                                                            <div className="pb-3">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handleToggleStoreDeliveryType(store);
-                                                                    }}
-                                                                    className={`w-full py-2 px-3 rounded-xl border flex items-center justify-between text-xs font-bold transition-all active:scale-[0.98] cursor-pointer ${
-                                                                        isScheduled
-                                                                            ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/25 text-amber-800 dark:text-amber-300 shadow-xs'
-                                                                            : 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/25 text-emerald-800 dark:text-emerald-300 shadow-xs'
-                                                                    }`}
-                                                                    title={isScheduled ? t('Click to switch to Instant Delivery') : t('Click to switch to Schedule Timing')}
-                                                                >
-                                                                    <div className="flex items-center gap-1.5">
-                                                                        {isScheduled ? (
-                                                                            <Clock size={15} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />
-                                                                        ) : (
-                                                                            <Zap size={15} className="text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                                                                        )}
-                                                                        <span>{isScheduled ? t('Schedule Timing') : t('Instant Delivery')}</span>
-                                                                    </div>
-                                                                    <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
-                                                                        isScheduled
-                                                                            ? 'bg-amber-200/70 dark:bg-amber-800/50 text-amber-900 dark:text-amber-200'
-                                                                            : 'bg-emerald-200/70 dark:bg-emerald-800/50 text-emerald-900 dark:text-emerald-200'
-                                                                    }`}>
-                                                                        {isScheduled ? t('Scheduled') : t('Instant')}
-                                                                    </span>
-                                                                </button>
-                                                            </div>
-                                                        );
-                                                    })()}
 
                                                     {/* Admin Actions */}
                                                     <div className={`grid grid-cols-2 gap-2 pt-3.5 border-t border-gray-100 dark:border-gray-700/50 ${isStoreAdmin ? '' : 'mt-auto'}`}>
@@ -1908,149 +1772,6 @@ const StoreManagement = ({
                                                 className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-[#2E5A2E] outline-none text-sm"
                                                 required={storeForm.timingType === 'daily'}
                                             />
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Delivery Schedule Timing for this Store */}
-                            <div className="col-span-full bg-gray-50 dark:bg-gray-755 p-4 rounded-2xl border border-gray-200/80 dark:border-gray-700 space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <div className="p-2.5 bg-emerald-100 dark:bg-emerald-950/40 text-[#2E5A2E] dark:text-[#CBF9B2] rounded-xl">
-                                            <Calendar size={20} />
-                                        </div>
-                                        <div>
-                                            <h4 className="text-sm font-bold text-gray-900 dark:text-white">{t('Customer Delivery Timing')}</h4>
-                                            <p className="text-[10px] text-gray-500 dark:text-gray-400 tracking-tight">{t('Configure Instant Delivery or Scheduled Timing for this store')}</p>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                                    {/* Instant Mode */}
-                                    <button
-                                        type="button"
-                                        onClick={() => setStoreForm(prev => ({ ...prev, deliveryType: 'instant' }))}
-                                        className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-center justify-between cursor-pointer ${
-                                            storeForm.deliveryType !== 'scheduled'
-                                                ? 'border-[#2E5A2E] bg-emerald-50/50 text-[#2E5A2E] dark:bg-emerald-950/20 dark:text-[#7CA90E]'
-                                                : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:border-gray-300'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-2.5">
-                                            <Zap size={18} className={storeForm.deliveryType !== 'scheduled' ? 'text-[#2E5A2E] dark:text-[#7CA90E]' : 'text-gray-400'} />
-                                            <div>
-                                                <h5 className="font-bold text-xs sm:text-sm">{t('Instant Delivery')}</h5>
-                                                <p className="text-[10px] text-gray-400">{t('No schedule picker at checkout')}</p>
-                                            </div>
-                                        </div>
-                                        {storeForm.deliveryType !== 'scheduled' && <Check size={16} className="shrink-0 text-[#2E5A2E] dark:text-[#7CA90E]" />}
-                                    </button>
-
-                                    {/* Scheduled Mode */}
-                                    <button
-                                        type="button"
-                                        onClick={() => setStoreForm(prev => ({ ...prev, deliveryType: 'scheduled' }))}
-                                        className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-center justify-between cursor-pointer ${
-                                            storeForm.deliveryType === 'scheduled'
-                                                ? 'border-[#2E5A2E] bg-emerald-50/50 text-[#2E5A2E] dark:bg-emerald-950/20 dark:text-[#7CA90E]'
-                                                : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:border-gray-300'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-2.5">
-                                            <Calendar size={18} className={storeForm.deliveryType === 'scheduled' ? 'text-[#2E5A2E] dark:text-[#7CA90E]' : 'text-gray-400'} />
-                                            <div>
-                                                <h5 className="font-bold text-xs sm:text-sm">{t('Schedule Timing')}</h5>
-                                                <p className="text-[10px] text-gray-400">{t('Customers choose delivery slot')}</p>
-                                            </div>
-                                        </div>
-                                        {storeForm.deliveryType === 'scheduled' && <Check size={16} className="shrink-0 text-[#2E5A2E] dark:text-[#7CA90E]" />}
-                                    </button>
-                                </div>
-
-                                {/* Delivery Time Slots Grid (only shown when Scheduled is chosen) */}
-                                {storeForm.deliveryType === 'scheduled' && (
-                                    <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700 space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
-                                        <div className="flex items-center justify-between flex-wrap gap-2">
-                                            <div>
-                                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{t('Delivery Time Slots')}</span>
-                                                <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">{t('Select available delivery slots for this store')}</p>
-                                            </div>
-                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                {storeForm.timingType === 'daily' && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            const opSlots = getStoreOperatingSlots({
-                                                                openingTime: storeForm.openingTime,
-                                                                closingTime: storeForm.closingTime
-                                                            });
-                                                            if (opSlots.length > 0) {
-                                                                setStoreForm(prev => ({ ...prev, deliveryTimes: opSlots }));
-                                                            }
-                                                        }}
-                                                        className="px-2.5 py-1 text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 rounded-lg transition-colors cursor-pointer"
-                                                    >
-                                                        {t('Store Hours')}
-                                                    </button>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        const workingSlots = allDeliverySlots
-                                                            .filter(s => s.hour >= 9 && s.hour < 21)
-                                                            .map(s => s.id);
-                                                        setStoreForm(prev => ({ ...prev, deliveryTimes: workingSlots }));
-                                                    }}
-                                                    className="px-2.5 py-1 text-[11px] font-bold text-[#2E5A2E] bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 rounded-lg transition-colors cursor-pointer"
-                                                >
-                                                    {t('9am - 9pm')}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setStoreForm(prev => ({ ...prev, deliveryTimes: allDeliverySlots.map(s => s.id) }))}
-                                                    className="px-2.5 py-1 text-[11px] font-bold text-gray-600 hover:bg-gray-200 bg-gray-100 dark:bg-gray-700 dark:text-gray-200 rounded-lg transition-colors cursor-pointer"
-                                                >
-                                                    {t('All')}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setStoreForm(prev => ({ ...prev, deliveryTimes: [] }))}
-                                                    className="px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100 bg-rose-50 dark:bg-rose-950/40 dark:text-rose-300 rounded-lg transition-colors cursor-pointer"
-                                                >
-                                                    {t('Clear')}
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                                            {allDeliverySlots.map(slot => {
-                                                const isSelected = (storeForm.deliveryTimes || []).includes(slot.id);
-                                                return (
-                                                    <button
-                                                        key={slot.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setStoreForm(prev => {
-                                                                const current = prev.deliveryTimes || [];
-                                                                const updated = current.includes(slot.id)
-                                                                    ? current.filter(id => id !== slot.id)
-                                                                    : [...current, slot.id].sort();
-                                                                return { ...prev, deliveryTimes: updated };
-                                                            });
-                                                        }}
-                                                        className={`py-1.5 px-2.5 rounded-lg border text-xs font-semibold transition-all flex items-center justify-between cursor-pointer ${
-                                                            isSelected
-                                                                ? 'bg-[#2E5A2E] border-[#2E5A2E] text-white shadow-xs'
-                                                                : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-300'
-                                                        }`}
-                                                    >
-                                                        <span className="truncate">{slot.label}</span>
-                                                        {isSelected && <Check size={13} className="text-[#CBF9B2] shrink-0 ml-1" />}
-                                                    </button>
-                                                );
-                                            })}
                                         </div>
                                     </div>
                                 )}

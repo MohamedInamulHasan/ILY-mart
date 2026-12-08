@@ -7,7 +7,7 @@ import { playSuccessSound } from '../utils/soundHelper';
 import { CartoonCoin } from './CartoonCoin';
 import SwipeActionButton from './SwipeActionButton';
 import { formatOrderBannerTime } from '../utils/dateUtils';
-import { formatDeliveryRangeFromDate } from '../utils/storeHelpers';
+import { formatOrderDeliveryTime } from '../utils/storeHelpers';
 
 const DeliveryOrdersListFeed = ({
     orders = [],
@@ -291,7 +291,7 @@ const DeliveryOrdersListFeed = ({
                                             const isValidTime = rawTime && String(rawTime).trim().toLowerCase() !== 'null' && String(rawTime).trim().toLowerCase() !== 'undefined' && String(rawTime).trim() !== '';
                                             const isScheduled = isValidTime && !String(rawTime).toLowerCase().includes('instant');
                                             const timeLabel = isScheduled ? t('Scheduled Delivery') : t('Delivery Time');
-                                            const formatted = isValidTime ? formatDeliveryRangeFromDate(rawTime) : null;
+                                            const formatted = isValidTime ? formatOrderDeliveryTime(order) : null;
                                             const timeRange = isValidTime ? (formatted || rawTime) : t('Not Mentioned');
 
                                             return (

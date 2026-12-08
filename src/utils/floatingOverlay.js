@@ -1,5 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { formatDeliveryRangeFromDate } from './storeHelpers';
+import { formatOrderDeliveryTime } from './storeHelpers';
 
 // Register the custom native plugin
 export const FloatingOverlay = registerPlugin('FloatingOverlay');
@@ -111,7 +111,7 @@ export const showPorterOrderCard = async (order) => {
     try {
         const rawTime = order.scheduledDeliveryTime || order.deliveryTime || order.shippingAddress?.deliveryTime;
         const isValid = rawTime && String(rawTime).trim().toLowerCase() !== 'null' && String(rawTime).trim().toLowerCase() !== 'undefined' && String(rawTime).trim() !== '';
-        const timeDisplay = isValid ? (formatDeliveryRangeFromDate(rawTime) || rawTime) : 'Not Mentioned';
+        const timeDisplay = isValid ? (formatOrderDeliveryTime(order) || rawTime) : 'Not Mentioned';
 
         const sanitizedOrder = {
             ...order,

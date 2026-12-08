@@ -128,7 +128,7 @@ const OrderConfirmation = () => {
                     }
                 }
 
-                const [hours, minutes] = timeStr.split(':');
+                const [hours, minutes] = String(timeStr).split('-')[0].trim().split(':');
                 deliveryDate.setHours(parseInt(hours), parseInt(minutes), 0, 0);
 
                 return deliveryDate.toISOString();

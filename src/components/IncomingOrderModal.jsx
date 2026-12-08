@@ -7,7 +7,7 @@ import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { useUpdateOrderStatus } from '../hooks/queries/useOrders';
 import { renderBilingualTitle } from '../utils/titleHelpers';
-import { getStoreName, formatDeliveryRangeFromDate } from '../utils/storeHelpers';
+import { getStoreName, formatOrderDeliveryTime } from '../utils/storeHelpers';
 import { API_BASE_URL } from '../utils/api';
 import { startIncomingOrderAlertSound, stopIncomingOrderAlertSound, playSuccessSound, playOrderAcceptedSound, playOrderDeliveredSound, playOrderCancelledSound } from '../utils/soundHelper';
 import { CartoonCoin } from './CartoonCoin';
@@ -109,7 +109,7 @@ const IncomingOrderModal = ({
     const location = order.shippingAddress?.location;
     const deliveryTime = order.deliveryTime || order.shippingAddress?.deliveryTime;
     const rawScheduleTime = order.scheduledDeliveryTime || order.deliveryTime || order.shippingAddress?.deliveryTime;
-    const scheduledTimeDisplay = formatDeliveryRangeFromDate(rawScheduleTime) || rawScheduleTime;
+    const scheduledTimeDisplay = formatOrderDeliveryTime(order) || rawScheduleTime;
     const items = order.items || [];
     const totalAmount = order.total || order.subtotal || 0;
     const deliveryCharge = order.shipping !== undefined && order.shipping !== null
@@ -403,7 +403,7 @@ const IncomingOrderModal = ({
                                     const isValidTime = rawTime && String(rawTime).trim().toLowerCase() !== 'null' && String(rawTime).trim().toLowerCase() !== 'undefined' && String(rawTime).trim() !== '';
                                     const isScheduled = isValidTime && !String(rawTime).toLowerCase().includes('instant');
                                     const timeLabel = isScheduled ? t('Scheduled Delivery') : t('Delivery Time');
-                                    const formatted = isValidTime ? formatDeliveryRangeFromDate(rawTime) : null;
+                                    const formatted = isValidTime ? formatOrderDeliveryTime(order) : null;
                                     const timeRange = isValidTime ? (formatted || rawTime) : t('Not Mentioned');
 
                                     return (

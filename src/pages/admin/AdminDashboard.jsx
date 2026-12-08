@@ -59,7 +59,7 @@ import StoreManagement from './StoreManagement';
 import SettingsManagement from './SettingsManagement';
 import ServiceManagement from './ServiceManagement';
 import useCloudinaryUpload from '../../hooks/useCloudinaryUpload';
-import { isProductScheduled, formatDeliveryRangeFromDate } from '../../utils/storeHelpers';
+import { isProductScheduled, formatOrderDeliveryTime } from '../../utils/storeHelpers';
 import { openExternalLink } from '../../utils/linkHelper';
 import { renderBilingualTitle, getAdButtonText } from '../../utils/titleHelpers';
 
@@ -2215,7 +2215,7 @@ const OrderManagement = () => {
                                             {(() => {
                                                 const rawTime = order.scheduledDeliveryTime || order.deliveryTime || order.shippingAddress?.deliveryTime;
                                                 const isValid = rawTime && String(rawTime).trim().toLowerCase() !== 'null' && String(rawTime).trim().toLowerCase() !== 'undefined' && String(rawTime).trim() !== '';
-                                                const formatted = isValid ? (formatDeliveryRangeFromDate(rawTime) || rawTime) : t('Not Mentioned');
+                                                const formatted = isValid ? (formatOrderDeliveryTime(order) || rawTime) : t('Not Mentioned');
                                                 return (
                                                     <div className="mt-1">
                                                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2E5A2E] dark:text-[#7CA90E] bg-[#E8F5E9] dark:bg-[#7CA90E]/10 px-2 py-0.5 rounded-md border border-[#2E5A2E]/20">

@@ -8,7 +8,7 @@ import { safeNavigateBack, markOrderPlaced, registerModalBackHandler } from '../
 import { useData } from '../context/DataContext';
 import { useUserProfile } from '../hooks/queries/useUsers';
 import { renderBilingualTitle, getSelectedUnitDisplay } from '../utils/titleHelpers';
-import { getStoreName, calculateDeliveryCharge, formatDeliveryRange, getAvailableDeliverySlots, isStoreScheduled, isStoreScheduledForCheckout, getStoreEffectiveDeliverySlots } from '../utils/storeHelpers';
+import { getStoreName, calculateDeliveryCharge, formatDeliveryRange, isStoreScheduledForCheckout, getStoreCheckoutSlots } from '../utils/storeHelpers';
 import { isCategoryPreview } from '../utils/categoryHelpers';
 import { useCategories } from '../hooks/queries/useCategories';
 import { useStores } from '../hooks/queries/useStores';
@@ -142,19 +142,15 @@ const Checkout = () => {
     }, [displayItems, allStores]);
 
     const hasScheduledStoreItem = scheduledStoresInCart.length > 0;
-    const isScheduledMode = hasScheduledStoreItem && !hasPreviewItems && !isOrderFromAd;
+    const availableDeliverySlots = useMemo(() => {
+        if (!scheduledStoresInCart || scheduledStoresInCart.length === 0) return [];
+        return getStoreCheckoutSlots(scheduledStoresInCart[0], settings?.deliveryTimes);
+    }, [scheduledStoresInCart, settings?.deliveryTimes]);
+    const isScheduledMode = hasScheduledStoreItem && !hasPreviewItems && !isOrderFromAd && availableDeliverySlots.length > 0;
 
     const [deliveryTimingMode, setDeliveryTimingMode] = useState('instant'); // 'instant' | 'scheduled'
     const [selectedDatePeriod, setSelectedDatePeriod] = useState('today'); // 'today' | 'tomorrow'
     const [selectedTimeSlot, setSelectedTimeSlot] = useState('');
-
-    // Delivery slots derived directly from the scheduled store(s) in cart (not from overall settings)
-    const storeDeliveryTimes = useMemo(() => {
-        if (!scheduledStoresInCart || scheduledStoresInCart.length === 0) return null;
-        return getStoreEffectiveDeliverySlots(scheduledStoresInCart[0]);
-    }, [scheduledStoresInCart]);
-
-    const availableDeliverySlots = getAvailableDeliverySlots(storeDeliveryTimes, selectedDatePeriod);
 
     useEffect(() => {
         // Do not auto-select delivery time slot — user must explicitly select their preferred time slot
@@ -668,7 +664,7 @@ const Checkout = () => {
                                 deliveryDate.setDate(deliveryDate.getDate() + 1);
                             }
                         }
-                        const [hours, minutes] = timeStr.split(':');
+                        const [hours, minutes] = String(timeStr).split('-')[0].trim().split(':');
                         deliveryDate.setHours(parseInt(hours), parseInt(minutes), 0, 0);
                         return deliveryDate.toISOString();
                     })() : null
