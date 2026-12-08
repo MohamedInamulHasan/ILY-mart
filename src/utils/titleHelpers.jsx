@@ -30,7 +30,7 @@ export const getSelectedUnitDisplay = (item) => {
  * 1. Put the product/ad name in the first line, keeping any [ words ] directly as plain text.
  * 2. Put the round bracket (...) in the second line.
  * 3. If there is no round bracket, the name can occupy and wrap into the second line.
- * 4. Any curly bracket { ... } text is extracted and rendered below the name/bracket as a small white 3D card tag.
+ * 4. Any curly bracket { ... } text is extracted and rendered below the name/bracket as a small red 3D card tag with white text.
  */
 export const renderBilingualTitle = (fullTitle, language = '', options = {}) => {
     if (!fullTitle) return '';
@@ -64,7 +64,7 @@ export const renderBilingualTitle = (fullTitle, language = '', options = {}) => 
                 {curlyTags.map((tag, idx) => (
                     <span
                         key={idx}
-                        className="inline-flex items-center px-1.5 py-[2.5px] rounded-[5px] bg-gradient-to-b from-white to-gray-50 dark:from-gray-700 dark:to-gray-800 text-gray-800 dark:text-gray-100 text-[9.5px] sm:text-[10px] font-bold tracking-tight leading-none border border-gray-200/90 dark:border-gray-600 shadow-[0_2px_0_#d1d5db,0_2px_4px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_0_#111827] select-none w-fit"
+                        className="inline-flex items-center px-1.5 py-[2.5px] rounded-[5px] bg-gradient-to-b from-red-500 to-red-600 text-white text-[9.5px] sm:text-[10px] font-bold tracking-tight leading-none border border-red-700/80 shadow-[0_2px_0_#991b1b,0_2px_4px_rgba(0,0,0,0.12)] select-none w-fit"
                     >
                         {tag}
                     </span>
