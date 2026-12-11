@@ -221,7 +221,7 @@ const ProductDetails = () => {
             return;
         }
 
-        const added = addToCart(itemToAdd, 1);
+        const added = quantity > 0 ? true : addToCart(itemToAdd, 1);
         if (added === false) {
             // If another store's product is already in the cart, addToCart triggers the character popup.
             // Stay on the product details page — do NOT navigate to checkout.
