@@ -114,12 +114,12 @@ const Porter = () => {
     const receiverMobileRef = useRef(null);
     const dropAddressRef = useRef(null);
     const splitContainerRef = useRef(null);
-    const dragStateRef = useRef({ active: false, startY: 0, startPct: 44, moved: false });
+    const dragStateRef = useRef({ active: false, startY: 0, startPct: 50, moved: false });
 
     const [selectedOption, setSelectedOption] = useState(null);
     const [selectedBookingDetails, setSelectedBookingDetails] = useState(null);
     const [isCheckoutStep, setIsCheckoutStep] = useState(false);
-    const [mapHeightPct, setMapHeightPct] = useState(44);
+    const [mapHeightPct, setMapHeightPct] = useState(50);
     const [pickupCoords, setPickupCoords] = useState(null);
     const [dropCoords, setDropCoords] = useState(null);
     const [roadDistanceKm, setRoadDistanceKm] = useState(null);
@@ -531,7 +531,7 @@ const Porter = () => {
                     dragStateRef.current.moved = true;
                 }
                 const deltaPct = (deltaY / containerHeight) * 100;
-                const nextPct = Math.min(78, Math.max(15, dragStateRef.current.startPct + deltaPct));
+                const nextPct = Math.min(78, Math.max(50, dragStateRef.current.startPct + deltaPct));
                 setMapHeightPct(nextPct);
                 if (ev.cancelable) ev.preventDefault();
             };
@@ -545,9 +545,9 @@ const Porter = () => {
                 window.removeEventListener('touchend', onEnd);
                 window.removeEventListener('touchcancel', onEnd);
 
-                // Tap handle cycles between default (44%), expanded form (18%), and low form / full map (74%)
+                // Tap handle toggles between half screen (50%) and collapsed low (76%)
                 if (!wasMoved) {
-                    setMapHeightPct(prev => (prev > 55 ? 44 : prev < 30 ? 74 : 18));
+                    setMapHeightPct(prev => (prev > 62 ? 50 : 76));
                 }
             };
 
@@ -571,7 +571,7 @@ const Porter = () => {
                     onDistanceChange={setRoadDistanceKm}
                     onBack={() => {
                         setSelectedOption(null);
-                        setMapHeightPct(44);
+                        setMapHeightPct(50);
                         setFieldErrors({});
                         setPinAlert(null);
                         setFormError('');
