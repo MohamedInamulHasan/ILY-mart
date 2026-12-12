@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
     ArrowLeft,
     Package,
@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { openExternalLink } from '../utils/linkHelper';
+import { apiService } from '../utils/api';
+import CancelOrderModal from './CancelOrderModal';
 
 const getStatusIcon = (status) => {
     switch (status) {
@@ -46,17 +48,41 @@ const getTimelineSteps = (status) => {
     }));
 };
 
-const PorterBookingDetails = ({ booking, charge, onBack }) => {
+const PorterBookingDetails = ({ booking, charge, onBack, onCancelled }) => {
     const { t } = useLanguage();
+    const [cancelConfirmation, setCancelConfirmation] = useState(false);
+    const [isCancelling, setIsCancelling] = useState(false);
     if (!booking) return null;
 
-    const shortId = String(booking._id || booking.id || '000000').slice(-6).toUpperCase();
+    const bookingId = booking._id || booking.id;
+    const shortId = String(bookingId || '000000').slice(-6).toUpperCase();
     const status = booking.status || 'Pending';
     const displayStatus = (status === 'In Progress' || status === 'Confirmed') ? 'Accepted' : status;
     const isRide = booking.serviceType === 'book_ride';
     const timelineSteps = getTimelineSteps(status);
     const createdDate = booking.createdAt ? new Date(booking.createdAt) : null;
     const distanceKm = booking.distanceKm;
+
+    const confirmCancelBooking = async () => {
+        if (isCancelling || !bookingId) return;
+        setIsCancelling(true);
+        try {
+            const res = await apiService.porter.cancel(bookingId);
+            const updated = res?.data || { ...booking, status: 'Cancelled' };
+            setCancelConfirmation(false);
+            if (onCancelled) {
+                onCancelled(updated);
+            } else if (onBack) {
+                onBack();
+            }
+        } catch (error) {
+            console.error('Failed to cancel booking:', error);
+            alert(error?.response?.data?.message || t('Failed to cancel booking. Please try again.'));
+            setCancelConfirmation(false);
+        } finally {
+            setIsCancelling(false);
+        }
+    };
     const billedKm = booking.billedDistanceKm ?? (distanceKm != null ? Number((Number(distanceKm) * 2).toFixed(2)) : null);
 
     return (
@@ -251,7 +277,33 @@ const PorterBookingDetails = ({ booking, charge, onBack }) => {
                         </div>
                     </div>
                 </div>
+
+                {/* Cancel Booking Button (Matching OrderDetails when status is Pending) */}
+                {status === 'Pending' && (
+                    <div className="pt-4">
+                        <button
+                            type="button"
+                            onClick={() => setCancelConfirmation(true)}
+                            className="w-full py-3 sm:py-3.5 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400 rounded-2xl font-bold text-sm transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            <RotateCcw size={18} />
+                            {t('Cancel Booking')}
+                        </button>
+                    </div>
+                )}
             </div>
+
+            <CancelOrderModal
+                order={booking}
+                isOpen={cancelConfirmation}
+                onClose={() => !isCancelling && setCancelConfirmation(false)}
+                onConfirmCancel={confirmCancelBooking}
+                onConfirm={confirmCancelBooking}
+                isLoading={isCancelling}
+                isCancelling={isCancelling}
+                title={t('Cancel Booking')}
+                message={t('Are you sure you want to cancel this booking?')}
+            />
         </div>
     );
 };

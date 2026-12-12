@@ -816,12 +816,23 @@ const Porter = () => {
 
     // Booking Details Page (Matches OrderDetails.jsx when clicking a booking card)
     if (selectedBookingDetails) {
-        const detailCharge = selectedBookingDetails.deliveryCharge ?? calculatePorterCharge(selectedBookingDetails.distanceKm).deliveryCharge;
+        const liveBookingDetails = myRequests.find(
+            r => String(r._id || r.id) === String(selectedBookingDetails._id || selectedBookingDetails.id)
+        ) || selectedBookingDetails;
+        const detailCharge = liveBookingDetails.deliveryCharge ?? calculatePorterCharge(liveBookingDetails.distanceKm).deliveryCharge;
         return (
             <PorterBookingDetails
-                booking={selectedBookingDetails}
+                booking={liveBookingDetails}
                 charge={detailCharge}
                 onBack={() => setSelectedBookingDetails(null)}
+                onCancelled={(updated) => {
+                    const updatedId = String(updated?._id || updated?.id || liveBookingDetails._id || liveBookingDetails.id);
+                    setMyRequests(prev => prev.map(r => (
+                        String(r._id || r.id) === updatedId ? { ...r, ...updated, status: 'Cancelled' } : r
+                    )));
+                    setSelectedBookingDetails(null);
+                    fetchMyPorterHistory();
+                }}
             />
         );
     }

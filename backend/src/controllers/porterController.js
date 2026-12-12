@@ -280,6 +280,47 @@ export const updatePorterRequestStatus = async (req, res) => {
     }
 };
 
+// @desc    Cancel user's own pending Parcel & Ride booking
+// @route   PUT /api/porter/:id/cancel
+// @access  Private
+export const cancelMyPorterRequest = async (req, res) => {
+    try {
+        const booking = await PorterRequest.findById(req.params.id);
+        if (!booking) {
+            return res.status(404).json({ success: false, message: 'Booking not found' });
+        }
+
+        const isAdminUser = req.user?.role === 'admin' || (Array.isArray(req.user?.roles) && req.user.roles.includes('admin'));
+        const isOwnerUser = booking.user && req.user?._id && String(booking.user) === String(req.user._id);
+        const userPhone10 = String(req.user?.mobile || req.user?.phone || '').replace(/\D/g, '').slice(-10);
+        const bookingPhone10 = String(booking.senderMobile || '').replace(/\D/g, '').slice(-10);
+        const isOwnerMobile = Boolean(userPhone10 && bookingPhone10 && userPhone10 === bookingPhone10);
+
+        if (!isAdminUser && !isOwnerUser && !isOwnerMobile) {
+            return res.status(403).json({ success: false, message: 'Not authorized to cancel this booking' });
+        }
+
+        if (booking.status !== 'Pending') {
+            return res.status(400).json({ success: false, message: 'Booking can no longer be cancelled' });
+        }
+
+        booking.status = 'Cancelled';
+        await booking.save();
+
+        try {
+            getIO().emit('porter:updated', booking);
+        } catch (socketErr) {
+            console.warn('Porter socket emit warning:', socketErr.message);
+        }
+
+        sendStaffPorterStatusNotification(booking, 'Cancelled').catch(() => {});
+
+        res.json({ success: true, data: booking });
+    } catch (error) {
+        res.status(500).json({ success: false, message: 'Server error cancelling booking' });
+    }
+};
+
 // @desc    Delete a Porter booking (Admin)
 // @route   DELETE /api/porter/:id
 // @access  Private/Admin

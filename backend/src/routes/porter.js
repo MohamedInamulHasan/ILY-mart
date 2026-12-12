@@ -5,6 +5,7 @@ import {
     getAllPorterRequests,
     getPorterRequestById,
     updatePorterRequestStatus,
+    cancelMyPorterRequest,
     deletePorterRequest
 } from '../controllers/porterController.js';
 import { protect, optionalAuth, anyAdmin } from '../middleware/authMiddleware.js';
@@ -16,6 +17,7 @@ router.route('/')
     .get(protect, anyAdmin, getAllPorterRequests);
 
 router.get('/my', protect, getMyPorterRequests);
+router.put('/:id/cancel', protect, cancelMyPorterRequest);
 
 router.route('/:id')
     .get(protect, anyAdmin, getPorterRequestById)

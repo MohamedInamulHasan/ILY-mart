@@ -211,6 +211,7 @@ export const apiService = {
                 : statusOrPayload;
             return api.put(`/porter/${id}`, payload);
         },
+        cancel: (id) => api.put(`/porter/${id}/cancel`),
         delete: (id) => api.delete(`/porter/${id}`)
     },
 

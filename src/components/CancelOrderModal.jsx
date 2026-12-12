@@ -11,7 +11,9 @@ const CancelOrderModal = ({
     onConfirmCancel,
     onConfirm,
     isLoading = false,
-    isCancelling = false
+    isCancelling = false,
+    title,
+    message
 }) => {
     const { t } = useLanguage();
     const handleConfirm = onConfirmCancel || onConfirm;
@@ -49,10 +51,10 @@ const CancelOrderModal = ({
 
                         <div>
                             <h3 className="text-xl font-bold text-gray-900 dark:text-white">
-                                {t('Cancel Order')} #{orderIdShort}?
+                                {title || t('Cancel Order')} #{orderIdShort}?
                             </h3>
                             <p className="text-sm text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
-                                {t('Are you sure you want to cancel this order?')}
+                                {message || t('Are you sure you want to cancel this order?')}
                             </p>
                         </div>
 
