@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
     ArrowLeft,
-    Loader2,
     Clock,
     ExternalLink,
     MapPin,
@@ -11,7 +10,7 @@ import {
     Truck,
     CheckCircle,
     RotateCcw,
-    AlertCircle
+    X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -964,8 +963,44 @@ const Porter = () => {
                             {t('My Recent Bookings')}
                         </h2>
                         {loadingHistory ? (
-                            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 flex justify-center">
-                                <Loader2 size={20} className="animate-spin text-[#2E5A2E]" />
+                            <div className="space-y-3.5">
+                                {[1, 2].map((i) => (
+                                    <div
+                                        key={i}
+                                        className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700/60 p-4 sm:p-5 shadow-sm"
+                                    >
+                                        {/* Upper Row: Icon + ID/Date + Status Badge Skeleton */}
+                                        <div className="flex justify-between items-center gap-2 mb-3 pb-2.5 border-b border-gray-100/80 dark:border-gray-700/40">
+                                            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                                                <div className="w-8 h-8 rounded-lg blinkit-shimmer flex-shrink-0" />
+                                                <div className="space-y-1.5 flex-1 min-w-0">
+                                                    <div className="h-4 w-20 rounded-md blinkit-shimmer" />
+                                                    <div className="h-3 w-32 rounded-md blinkit-shimmer" />
+                                                </div>
+                                            </div>
+                                            <div className="h-6 w-20 rounded-md blinkit-shimmer flex-shrink-0" />
+                                        </div>
+
+                                        {/* Body Row: Service Thumbnail + Service Title & Route Skeleton */}
+                                        <div className="py-1 flex items-center gap-3">
+                                            <div className="h-14 w-14 rounded-xl blinkit-shimmer flex-shrink-0" />
+                                            <div className="flex-1 space-y-1.5 min-w-0">
+                                                <div className="h-4 w-32 rounded-md blinkit-shimmer" />
+                                                <div className="h-3 w-3/4 rounded-md blinkit-shimmer" />
+                                                <div className="h-3 w-16 rounded-md blinkit-shimmer" />
+                                            </div>
+                                        </div>
+
+                                        {/* Bottom Footer Row: Total Amount + Details Skeleton */}
+                                        <div className="mt-2.5 pt-2.5 border-t border-gray-100 dark:border-gray-700/80 flex justify-between items-center">
+                                            <div className="space-y-1">
+                                                <div className="h-2.5 w-16 rounded-full blinkit-shimmer" />
+                                                <div className="h-5 w-16 rounded-md blinkit-shimmer" />
+                                            </div>
+                                            <div className="h-4 w-12 rounded-md blinkit-shimmer" />
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         ) : (
                             <div className="space-y-3.5">
@@ -1183,10 +1218,38 @@ const Porter = () => {
                             exit={{ opacity: 0, scale: 0.92, y: 10 }}
                             transition={{ duration: 0.18 }}
                             onClick={(e) => e.stopPropagation()}
-                            className="bg-white dark:bg-gray-800 rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl border border-gray-100 dark:border-gray-700"
+                            className="relative bg-white dark:bg-gray-800 rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl border border-gray-100 dark:border-gray-700"
                         >
-                            <div className="w-14 h-14 rounded-full bg-amber-50 dark:bg-amber-900/30 flex items-center justify-center mx-auto mb-3.5">
-                                <AlertCircle size={30} className="text-amber-500" />
+                            <button
+                                type="button"
+                                onClick={() => setRideWarningOption(null)}
+                                aria-label={t('Close')}
+                                className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300 flex items-center justify-center hover:bg-gray-200 dark:hover:bg-gray-600 active:scale-95 transition-all cursor-pointer"
+                            >
+                                <X size={16} strokeWidth={2.5} />
+                            </button>
+
+                            <div className="w-16 h-16 rounded-full bg-gray-100/90 dark:bg-gray-700/60 flex items-center justify-center mx-auto mb-3.5">
+                                <svg viewBox="0 0 56 38" className="w-12 h-9" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    {/* Standing Male Figure */}
+                                    <circle cx="15" cy="6.5" r="3.2" fill="#2563EB" />
+                                    <path
+                                        d="M10.5 11.5C9.4 11.5 8.5 12.4 8.5 13.5V21.5C8.5 22.3 9.1 22.8 9.8 22.8C10.5 22.8 11 22.3 11 21.5V15H12V33.2C12 34.1 12.7 34.8 13.5 34.8C14.3 34.8 15 34.1 15 33.2V23H15.4V33.2C15.4 34.1 16.1 34.8 16.9 34.8C17.7 34.8 18.4 34.1 18.4 33.2V15H19.4V21.5C19.4 22.3 19.9 22.8 20.6 22.8C21.3 22.8 21.9 22.3 21.9 21.5V13.5C21.9 12.4 21 11.5 19.9 11.5H10.5Z"
+                                        fill="#2563EB"
+                                    />
+
+                                    {/* Center Divider */}
+                                    <line x1="27.5" y1="5" x2="27.5" y2="33" stroke="#D1D5DB" strokeWidth="1.4" strokeLinecap="round" />
+
+                                    {/* Standing Female Figure with Slash */}
+                                    <circle cx="40.5" cy="6.5" r="3.2" fill="#DC2626" />
+                                    <path
+                                        d="M36.3 11.5C35.3 11.5 34.4 12.2 34 13.2L31.4 20.3C31.1 21 31.5 21.8 32.2 22C32.9 22.3 33.6 21.9 33.9 21.2L35.7 16L36.5 18.4L33.5 26.2H37.2V33.3C37.2 34.1 37.8 34.8 38.6 34.8C39.4 34.8 40 34.1 40 33.3V26.2H41V33.3C41 34.1 41.6 34.8 42.4 34.8C43.2 34.8 43.8 34.1 43.8 33.3V26.2H47.5L44.5 18.4L45.3 16L47.1 21.2C47.4 21.9 48.1 22.3 48.8 22C49.5 21.8 49.9 21 49.6 20.3L47 13.2C46.6 12.2 45.7 11.5 44.7 11.5H36.3Z"
+                                        fill="#DC2626"
+                                    />
+                                    <path d="M30.5 30.5L50.5 7.5" stroke="#F3F4F6" strokeWidth="5" strokeLinecap="round" />
+                                    <path d="M30.5 30.5L50.5 7.5" stroke="#DC2626" strokeWidth="2.8" strokeLinecap="round" />
+                                </svg>
                             </div>
                             <h3 className="text-base font-bold text-gray-900 dark:text-white mb-1.5">
                                 {t('Ride Notice')}
@@ -1194,26 +1257,17 @@ const Porter = () => {
                             <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
                                 {t('This ride service is not available for girls. Only boys/men passengers can book a ride.')}
                             </p>
-                            <div className="flex flex-col gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const opt = rideWarningOption;
-                                        setRideWarningOption(null);
-                                        openPorterOption(opt);
-                                    }}
-                                    className="w-full py-3 bg-black text-white font-bold rounded-full text-sm active:scale-95 transition-transform cursor-pointer"
-                                >
-                                    {t('Continue')}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setRideWarningOption(null)}
-                                    className="w-full py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold rounded-full text-sm active:scale-95 transition-transform cursor-pointer"
-                                >
-                                    {t('Cancel')}
-                                </button>
-                            </div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const opt = rideWarningOption;
+                                    setRideWarningOption(null);
+                                    openPorterOption(opt);
+                                }}
+                                className="w-full py-3 bg-black text-white font-bold rounded-full text-sm active:scale-95 transition-transform cursor-pointer"
+                            >
+                                {t('Continue')}
+                            </button>
                         </motion.div>
                     </div>
                 )}
