@@ -426,3 +426,141 @@ export const sendStaffOrderStatusNotification = async (order, status) => {
         console.warn('⚠️ sendStaffOrderStatusNotification error:', err.message);
     }
 };
+
+/**
+ * Send high-priority FCM push alert to Delivery Boys & Super Admins for a new Porter booking
+ */
+export const sendStaffNewPorterNotification = async (booking) => {
+    try {
+        if (getApps().length === 0 || !booking) return;
+
+        const staffMobiles = ['9500171980', '9500171958', '9500171989', '9578654411', '9500179180'];
+        const mobilePatterns = staffMobiles.map(m => new RegExp(`${m}$`));
+
+        const staffUsers = await User.find({
+            $or: [
+                { role: { $in: ['delivery_boy', 'admin'] } },
+                { mobile: { $in: mobilePatterns } }
+            ]
+        }).select('fcmTokens');
+
+        const tokensSet = new Set();
+        staffUsers.forEach(u => {
+            if (Array.isArray(u?.fcmTokens)) {
+                u.fcmTokens.forEach(t => { if (t) tokensSet.add(t); });
+            }
+        });
+
+        const tokens = Array.from(tokensSet).filter(Boolean);
+        if (tokens.length === 0) return;
+
+        const bookingId = (booking._id || booking.id || '').toString();
+        const shortId = bookingId.slice(-6).toUpperCase();
+        const charge = Number(booking.deliveryCharge ?? 20);
+        const serviceLabel = booking.serviceLabel || booking.serviceType || 'Porter';
+
+        const compactOrder = {
+            _id: bookingId,
+            shortId,
+            isPorter: true,
+            bookingType: 'porter',
+            serviceType: booking.serviceType,
+            serviceLabel,
+            total: charge,
+            status: booking.status || 'Pending',
+            shipping: charge,
+            deliveryFee: charge,
+            deliveryCharge: charge,
+            distanceKm: booking.distanceKm ?? null,
+            customerName: booking.senderName || 'Customer',
+            customerPhone: booking.senderMobile || '',
+            street: booking.pickupAddress || '',
+            city: 'Ilayangudi',
+            dropAddress: booking.dropAddress || '',
+            pickupStore: serviceLabel,
+            storeName: serviceLabel,
+            itemCount: 1,
+            shippingAddress: {
+                name: booking.senderName || 'Customer',
+                street: `${booking.pickupAddress || ''} → ${booking.dropAddress || ''}`,
+                city: booking.distanceKm != null ? `${booking.distanceKm} km` : 'Ilayangudi',
+                mobile: booking.senderMobile || ''
+            },
+            createdAt: booking.createdAt ? new Date(booking.createdAt).toISOString() : new Date().toISOString()
+        };
+
+        const message = {
+            tokens,
+            data: {
+                orderId: bookingId,
+                porterId: bookingId,
+                isPorter: 'true',
+                type: 'NEW_ORDER',
+                title: `🚚 New Porter Booking! #${shortId}`,
+                body: `${serviceLabel} • ₹${charge} (${booking.pickupAddress || ''} → ${booking.dropAddress || ''})`,
+                shortId,
+                total: String(charge),
+                customerName: booking.senderName || 'Customer',
+                dropAddress: booking.dropAddress || '',
+                deliveryCharge: String(charge),
+                orderJson: JSON.stringify(compactOrder),
+                channelId: 'order_updates'
+            },
+            android: {
+                priority: 'high',
+                ttl: 300
+            }
+        };
+
+        const response = await getMessaging().sendEachForMulticast(message);
+        console.log(`📲 Staff Porter FCM sent for #${shortId}: ${response.successCount} success`);
+    } catch (err) {
+        console.warn('⚠️ sendStaffNewPorterNotification error:', err.message);
+    }
+};
+
+/**
+ * Dismiss Porter alert on staff devices once accepted/completed/cancelled
+ */
+export const sendStaffPorterStatusNotification = async (booking, status) => {
+    try {
+        if (getApps().length === 0 || !booking) return;
+
+        const staffMobiles = ['9500171980', '9500171958', '9500171989', '9578654411', '9500179180'];
+        const mobilePatterns = staffMobiles.map(m => new RegExp(`${m}$`));
+
+        const staffUsers = await User.find({
+            $or: [
+                { role: { $in: ['delivery_boy', 'admin'] } },
+                { mobile: { $in: mobilePatterns } }
+            ]
+        }).select('fcmTokens');
+
+        const tokensSet = new Set();
+        staffUsers.forEach(u => {
+            if (Array.isArray(u?.fcmTokens)) {
+                u.fcmTokens.forEach(t => { if (t) tokensSet.add(t); });
+            }
+        });
+
+        const tokens = Array.from(tokensSet).filter(Boolean);
+        if (tokens.length === 0) return;
+
+        const bookingId = (booking._id || booking.id || '').toString();
+        const shortId = bookingId.slice(-6).toUpperCase();
+
+        await getMessaging().sendEachForMulticast({
+            tokens,
+            data: {
+                orderId: bookingId,
+                porterId: bookingId,
+                type: 'DISMISS_ORDER',
+                status: String(status || ''),
+                shortId
+            },
+            android: { priority: 'high', ttl: 60 }
+        });
+    } catch (err) {
+        console.warn('⚠️ sendStaffPorterStatusNotification error:', err.message);
+    }
+};

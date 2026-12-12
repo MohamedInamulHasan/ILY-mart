@@ -199,7 +199,13 @@ export const apiService = {
         create: (data) => api.post('/porter', data),
         getMy: () => api.get('/porter/my'),
         getAll: () => deduplicatedGet('/porter'),
-        updateStatus: (id, status) => api.put(`/porter/${id}`, { status }),
+        getById: (id) => api.get(`/porter/${id}`),
+        updateStatus: (id, statusOrPayload) => {
+            const payload = typeof statusOrPayload === 'string'
+                ? { status: statusOrPayload }
+                : statusOrPayload;
+            return api.put(`/porter/${id}`, payload);
+        },
         delete: (id) => api.delete(`/porter/${id}`)
     },
 

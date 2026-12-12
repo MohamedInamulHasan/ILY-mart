@@ -82,6 +82,19 @@ const porterRequestSchema = new mongoose.Schema({
         type: String,
         enum: ['Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'],
         default: 'Pending'
+    },
+    deliveredBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        required: false
+    },
+    acceptedAt: {
+        type: Date,
+        default: null
+    },
+    completedAt: {
+        type: Date,
+        default: null
     }
 }, {
     timestamps: true

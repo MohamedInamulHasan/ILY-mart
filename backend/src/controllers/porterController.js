@@ -1,5 +1,8 @@
 import axios from 'axios';
 import PorterRequest from '../models/PorterRequest.js';
+import { getIO } from '../socket.js';
+import { sendPorterNtfyAlert } from '../services/ntfyService.js';
+import { sendStaffNewPorterNotification, sendStaffPorterStatusNotification } from '../services/fcmService.js';
 
 const SERVICE_LABELS = {
     parcel: 'Send a Parcel',
@@ -142,6 +145,14 @@ export const createPorterRequest = async (req, res) => {
         });
 
         sendPorterTelegramAlert(booking);
+        sendPorterNtfyAlert(booking).catch(() => {});
+        sendStaffNewPorterNotification(booking).catch(() => {});
+
+        try {
+            getIO().emit('porter:created', booking);
+        } catch (socketErr) {
+            console.warn('Porter socket emit warning:', socketErr.message);
+        }
 
         res.status(201).json({
             success: true,
@@ -165,13 +176,14 @@ export const getMyPorterRequests = async (req, res) => {
     }
 };
 
-// @desc    Get all Porter bookings (Admin)
+// @desc    Get all Porter bookings (Admin & Delivery)
 // @route   GET /api/porter
-// @access  Private/Admin
+// @access  Private/AdminOrDelivery
 export const getAllPorterRequests = async (req, res) => {
     try {
         const requests = await PorterRequest.find({})
             .populate('user', 'name email mobile')
+            .populate('deliveredBy', 'name mobile')
             .sort({ createdAt: -1 })
             .lean();
         res.json({ success: true, data: requests });
@@ -180,25 +192,66 @@ export const getAllPorterRequests = async (req, res) => {
     }
 };
 
-// @desc    Update Porter booking status (Admin)
+// @desc    Get single Porter booking by ID
+// @route   GET /api/porter/:id
+// @access  Private/AdminOrDelivery
+export const getPorterRequestById = async (req, res) => {
+    try {
+        const booking = await PorterRequest.findById(req.params.id)
+            .populate('user', 'name email mobile')
+            .populate('deliveredBy', 'name mobile')
+            .lean();
+        if (!booking) {
+            return res.status(404).json({ success: false, message: 'Porter booking not found' });
+        }
+        res.json({ success: true, data: booking });
+    } catch (error) {
+        res.status(500).json({ success: false, message: 'Server error fetching Porter booking' });
+    }
+};
+
+// @desc    Update Porter booking status (Admin & Delivery)
 // @route   PUT /api/porter/:id
-// @access  Private/Admin
+// @access  Private/AdminOrDelivery
 export const updatePorterRequestStatus = async (req, res) => {
     try {
-        const { status } = req.body;
+        const { status, deliveredBy } = req.body;
         const allowed = ['Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'];
         if (!allowed.includes(status)) {
             return res.status(400).json({ success: false, message: 'Invalid status value' });
         }
 
+        const updateFields = { status };
+        if (deliveredBy || req.user?._id) {
+            if (status === 'In Progress' || status === 'Confirmed' || status === 'Completed') {
+                updateFields.deliveredBy = deliveredBy || req.user._id;
+            }
+        }
+        if (status === 'In Progress' || status === 'Confirmed') {
+            updateFields.acceptedAt = new Date();
+        }
+        if (status === 'Completed') {
+            updateFields.completedAt = new Date();
+        }
+
         const updated = await PorterRequest.findByIdAndUpdate(
             req.params.id,
-            { status },
+            updateFields,
             { new: true }
-        );
+        ).populate('deliveredBy', 'name mobile');
 
         if (!updated) {
             return res.status(404).json({ success: false, message: 'Porter booking not found' });
+        }
+
+        try {
+            getIO().emit('porter:updated', updated);
+        } catch (socketErr) {
+            console.warn('Porter socket emit warning:', socketErr.message);
+        }
+
+        if (['Confirmed', 'In Progress', 'Completed', 'Cancelled'].includes(status)) {
+            sendStaffPorterStatusNotification(updated, status).catch(() => {});
         }
 
         res.json({ success: true, data: updated });

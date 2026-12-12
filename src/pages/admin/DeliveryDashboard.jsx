@@ -32,6 +32,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSocket } from '../../context/SocketContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOrders, useUpdateOrderStatus } from '../../hooks/queries/useOrders';
+import { usePorterRequests } from '../../hooks/queries/usePorterRequests';
 import { useServiceRequests, useUpdateServiceRequestStatus } from '../../hooks/queries/useServiceRequests';
 import { useStores } from '../../hooks/queries/useStores';
 import { getStoreName, formatDeliveryRangeFromDate } from '../../utils/storeHelpers';
@@ -42,7 +43,8 @@ import LogoutModal from '../../components/LogoutModal';
 import { CartoonCoin } from '../../components/CartoonCoin';
 import ShineActionButton from '../../components/ShineActionButton';
 import SwipeActionButton from '../../components/SwipeActionButton';
-import { playSuccessSound } from '../../utils/soundHelper';
+import DeliveryPorterCard from '../../components/DeliveryPorterCard';
+import { playSuccessSound, playOrderPlacedSound } from '../../utils/soundHelper';
 import { motion, AnimatePresence } from 'framer-motion';
 import PullToRefreshLayout from '../../components/PullToRefreshLayout';
 import DeliveryOrdersFeedModal from '../../components/DeliveryOrdersFeedModal';
@@ -68,12 +70,14 @@ const DeliveryDashboard = () => {
     const { socket } = useSocket();
     const queryClient = useQueryClient();
     const { data: orders = [], isLoading: loadingOrders } = useOrders();
+    const { data: porterRequests = [], isLoading: loadingPorter } = usePorterRequests();
     const { data: serviceRequests = [], isLoading: loadingServices } = useServiceRequests();
     const { data: stores = [] } = useStores();
     const { mutateAsync: updateOrderStatus } = useUpdateOrderStatus();
     const { mutateAsync: updateServiceRequestStatus } = useUpdateServiceRequestStatus();
 
-    const [dashboardType, setDashboardType] = useState('Orders'); // 'Orders' | 'Services'
+    const [filterType, setFilterType] = useState('All'); // 'All' | 'Orders' | 'Porter'
+    const [newPorterAlert, setNewPorterAlert] = useState(null);
     const [activeTab, setActiveTab] = useState(() => {
         return localStorage.getItem('delivery_dashboard_tab') || 'Out for Delivery';
     });
@@ -89,12 +93,18 @@ const DeliveryDashboard = () => {
     const [updatingOrderId, setUpdatingOrderId] = useState(null);
     const [hasOverlayPermission, setHasOverlayPermission] = useState(true);
 
-    // Check if delivery boy has an active order they should stay on
+    // Check if delivery boy has an active order or active porter trip they should stay on
     useEffect(() => {
         const activeOrderId = localStorage.getItem('active_delivery_order_id');
         const activeStay = localStorage.getItem('active_delivery_stay');
         if (activeOrderId && activeStay !== 'false') {
             navigate(`/admin/delivery-order/${activeOrderId}`, { replace: true });
+            return;
+        }
+        const activePorterId = localStorage.getItem('active_delivery_porter_id');
+        const activePorterStay = localStorage.getItem('active_delivery_porter_stay');
+        if (activePorterId && activePorterStay !== 'false') {
+            navigate(`/admin/delivery-porter/${activePorterId}`, { replace: true });
         }
     }, [navigate]);
 
@@ -114,7 +124,7 @@ const DeliveryDashboard = () => {
     }, []);
 
 
-    // Listen for incoming orders in real-time to alert delivery boy and refresh list
+    // Listen for incoming orders and Porter bookings in real-time to alert delivery boy and refresh list
     useEffect(() => {
         if (!socket) return;
         const handleNewOrder = () => {
@@ -123,8 +133,32 @@ const DeliveryDashboard = () => {
                 navigator.vibrate([200, 100, 200]);
             }
         };
+        const handleNewPorter = (booking) => {
+            queryClient.invalidateQueries({ queryKey: ['porter'] });
+            try {
+                playOrderPlacedSound();
+            } catch (_) {}
+            if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                navigator.vibrate([250, 100, 250]);
+            }
+            if (booking && (!booking.status || booking.status === 'Pending')) {
+                setNewPorterAlert(booking);
+            }
+        };
+        const handlePorterUpdated = (updated) => {
+            queryClient.invalidateQueries({ queryKey: ['porter'] });
+            if (updated && updated.status !== 'Pending') {
+                setNewPorterAlert(prev => (prev && String(prev._id || prev.id) === String(updated._id || updated.id) ? null : prev));
+            }
+        };
         socket.on('order:created', handleNewOrder);
-        return () => socket.off('order:created', handleNewOrder);
+        socket.on('porter:created', handleNewPorter);
+        socket.on('porter:updated', handlePorterUpdated);
+        return () => {
+            socket.off('order:created', handleNewOrder);
+            socket.off('porter:created', handleNewPorter);
+            socket.off('porter:updated', handlePorterUpdated);
+        };
     }, [socket, queryClient]);
 
     const [isFloatingEnabled, setIsFloatingEnabled] = useState(() => {
@@ -207,10 +241,12 @@ const DeliveryDashboard = () => {
         return false;
     }, [orders]);
 
-    // Check if there are pending/processing orders waiting
+    // Check if there are pending/processing orders or pending Porter bookings waiting
     const hasPendingOrders = useMemo(() => {
-        return orders.some(o => ['Pending', 'Processing', 'Order Placed', 'Confirmed'].includes(o.status));
-    }, [orders]);
+        const orderPending = orders.some(o => ['Pending', 'Processing', 'Order Placed', 'Confirmed'].includes(o.status));
+        const porterPending = porterRequests.some(p => !p.status || p.status === 'Pending');
+        return orderPending || porterPending;
+    }, [orders, porterRequests]);
 
     // Keep native overlay synced: hide floating icon when no active and no pending orders
     useEffect(() => {
@@ -293,7 +329,8 @@ const DeliveryDashboard = () => {
         if (order?.storeName) return order.storeName;
         return t('Ilayangudi Store');
     };
-    const pendingOrdersCount = orders.filter(o => ['Processing', 'Pending', 'Order Placed'].includes(o.status)).length;
+    const pendingPorterCount = porterRequests.filter(p => !p.status || p.status === 'Pending').length;
+    const pendingOrdersCount = orders.filter(o => ['Processing', 'Pending', 'Order Placed'].includes(o.status)).length + pendingPorterCount;
 
     // Helper to get reliable order timestamp
     const getOrderTimeMs = (order) => {
@@ -406,9 +443,42 @@ const DeliveryDashboard = () => {
             return getOrderTimeMs(b) - getOrderTimeMs(a);
         });
 
-    const displayData = displayOrders;
-    const hasActiveCards = displayOrders.length > 0;
-    const isLoading = loadingOrders;
+    const openPorterTrip = (booking) => {
+        const pId = booking._id || booking.id;
+        localStorage.setItem('active_delivery_porter_id', pId);
+        localStorage.setItem('active_delivery_porter_stay', 'true');
+        setNewPorterAlert(null);
+        navigate(`/admin/delivery-porter/${pId}`, {
+            state: { booking, status: booking.status }
+        });
+    };
+
+    const displayActivePorterTrips = useMemo(() => {
+        if (filterType === 'Orders') return [];
+        const isSearching = Boolean(searchQuery && searchQuery.trim());
+        return porterRequests.filter(p => {
+            if (!isSearching) {
+                return ['In Progress', 'Confirmed'].includes(p.status);
+            }
+            const cleanQ = searchQuery.toLowerCase().trim().replace(/^#+/, '');
+            if (!cleanQ) return true;
+            const pId = String(p._id || p.id || '').toLowerCase();
+            return (
+                pId.includes(cleanQ) ||
+                pId.slice(-6).includes(cleanQ) ||
+                (p.senderName || '').toLowerCase().includes(cleanQ) ||
+                (p.senderMobile || '').toLowerCase().includes(cleanQ) ||
+                (p.pickupAddress || '').toLowerCase().includes(cleanQ) ||
+                (p.dropAddress || '').toLowerCase().includes(cleanQ) ||
+                (p.serviceLabel || '').toLowerCase().includes(cleanQ) ||
+                (p.status || '').toLowerCase().includes(cleanQ)
+            );
+        });
+    }, [porterRequests, filterType, searchQuery]);
+
+    const displayData = filterType === 'Porter' ? [] : displayOrders;
+    const hasActiveCards = displayData.length > 0 || displayActivePorterTrips.length > 0;
+    const isLoading = loadingOrders && loadingPorter;
 
 
     const getCardTheme = (status) => {
@@ -643,8 +713,64 @@ const DeliveryDashboard = () => {
                             )
                         )}
 
+                        {/* Real-time New Porter Booking Alert Card */}
+                        <AnimatePresence>
+                            {newPorterAlert && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: -12, scale: 0.98 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: -10, scale: 0.98 }}
+                                    className="mb-4 bg-white dark:bg-gray-800 border-2 border-amber-400 rounded-2xl p-4 shadow-lg"
+                                >
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0 animate-pulse">
+                                                <Truck size={18} />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                                                    {t('New Porter Booking!')} #{String(newPorterAlert._id || newPorterAlert.id || '').slice(-6).toUpperCase()}
+                                                </p>
+                                                <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                                                    {t(newPorterAlert.serviceLabel || newPorterAlert.serviceType)} • ₹{newPorterAlert.deliveryCharge ?? 20}
+                                                    {newPorterAlert.distanceKm != null ? ` (${newPorterAlert.distanceKm} km)` : ''}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewPorterAlert(null)}
+                                            className="p-1 text-gray-400 hover:text-gray-600 cursor-pointer"
+                                            title={t('Dismiss')}
+                                        >
+                                            <X size={16} />
+                                        </button>
+                                    </div>
+                                    <p className="text-xs text-gray-600 dark:text-gray-300 mt-2 line-clamp-2">
+                                        {newPorterAlert.pickupAddress} → {newPorterAlert.dropAddress}
+                                    </p>
+                                    <div className="flex items-center gap-2 mt-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => openPorterTrip(newPorterAlert)}
+                                            className="flex-1 py-2.5 rounded-xl bg-[#2E5A2E] hover:bg-[#234623] text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
+                                        >
+                                            {t('View & Accept Trip')}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewPorterAlert(null)}
+                                            className="px-3.5 py-2.5 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-200 text-xs font-bold cursor-pointer"
+                                        >
+                                            {t('Later')}
+                                        </button>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+
                         {/* Zepto-style Search Bar like Order page */}
-                        <div className="relative mb-4 sm:mb-5">
+                        <div className="relative mb-3">
                             <input
                                 type="text"
                                 placeholder={t('Search ID, customer, item, status...')}
@@ -663,6 +789,32 @@ const DeliveryDashboard = () => {
                                     <X size={18} className="stroke-[2.5]" />
                                 </button>
                             )}
+                        </div>
+
+                        {/* Filter Tabs: All / Orders / Porter */}
+                        <div className="flex items-center gap-2 mb-4">
+                            {['All', 'Orders', 'Porter'].map((tab) => {
+                                const isActive = filterType === tab;
+                                return (
+                                    <button
+                                        key={tab}
+                                        type="button"
+                                        onClick={() => setFilterType(tab)}
+                                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                                            isActive
+                                                ? 'bg-[#2E5A2E] text-white shadow-xs'
+                                                : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'
+                                        }`}
+                                    >
+                                        <span>{t(tab)}</span>
+                                        {tab === 'Porter' && pendingPorterCount > 0 && (
+                                            <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-black">
+                                                {pendingPorterCount}
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
                         </div>
 
                         {/* Orders List */}
@@ -730,8 +882,15 @@ const DeliveryDashboard = () => {
                                         </div>
                                     ))}
                                 </div>
-                            ) : displayData.length > 0 ? (
+                            ) : (displayData.length > 0 || displayActivePorterTrips.length > 0) ? (
                                 <div className="grid grid-cols-1 gap-4 lg:gap-6 w-full">
+                                    {displayActivePorterTrips.map(booking => (
+                                        <DeliveryPorterCard
+                                            key={`active-porter-${booking._id || booking.id}`}
+                                            booking={booking}
+                                            onSelect={openPorterTrip}
+                                        />
+                                    ))}
                                     {displayData.map(order => {
                                         const orderIdShort = String(order._id || order.id || '000000').slice(-6).toUpperCase();
                                         const customerName = order.shippingAddress?.name || order.user || '';
@@ -925,9 +1084,11 @@ const DeliveryDashboard = () => {
                                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('No order matching')} "{searchQuery}"</p>
                                 </div>
                             ) : (
-                                /* When there is no card in the delivery panel, only show the orders list page */
+                                /* When there is no card in the delivery panel, show Orders & Porter requests list */
                                 <DeliveryOrdersListFeed
                                     orders={orders}
+                                    porterRequests={porterRequests}
+                                    filterType={filterType}
                                     searchQuery={searchQuery}
                                     paddingBottomClass="pb-12"
                                     onSelectOrder={(order) => {
@@ -938,6 +1099,7 @@ const DeliveryDashboard = () => {
                                             state: { order, status: order.status }
                                         });
                                     }}
+                                    onSelectPorter={openPorterTrip}
                                 />
                             )}
                         </div>
@@ -945,11 +1107,12 @@ const DeliveryDashboard = () => {
                 </div>
             </PullToRefreshLayout>
 
-            {/* Available Orders Feed Modal (placed outside PullToRefreshLayout to prevent CSS transform conflicts) */}
+            {/* Available Orders & Porter Feed Modal */}
             <DeliveryOrdersFeedModal
                 isOpen={showOrdersFeed}
                 onClose={() => setShowOrdersFeed(false)}
                 orders={orders}
+                porterRequests={porterRequests}
                 onSelectOrder={(order) => {
                     setShowOrdersFeed(false);
                     const oId = order._id || order.id;
@@ -958,6 +1121,10 @@ const DeliveryDashboard = () => {
                     navigate(`/admin/delivery-order/${oId}`, {
                         state: { order, status: order.status }
                     });
+                }}
+                onSelectPorter={(booking) => {
+                    setShowOrdersFeed(false);
+                    openPorterTrip(booking);
                 }}
             />
         </div>

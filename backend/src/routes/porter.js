@@ -3,6 +3,7 @@ import {
     createPorterRequest,
     getMyPorterRequests,
     getAllPorterRequests,
+    getPorterRequestById,
     updatePorterRequestStatus,
     deletePorterRequest
 } from '../controllers/porterController.js';
@@ -17,6 +18,7 @@ router.route('/')
 router.get('/my', protect, getMyPorterRequests);
 
 router.route('/:id')
+    .get(protect, anyAdmin, getPorterRequestById)
     .put(protect, anyAdmin, updatePorterRequestStatus)
     .delete(protect, anyAdmin, deletePorterRequest);
 

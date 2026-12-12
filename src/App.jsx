@@ -19,6 +19,7 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import BulkImportProducts from './pages/admin/BulkImportProducts';
 import DeliveryDashboard from './pages/admin/DeliveryDashboard';
 import DeliveryActiveOrder from './pages/admin/DeliveryActiveOrder';
+import DeliveryPorterTrip from './pages/admin/DeliveryPorterTrip';
 import CategoryProducts from './pages/CategoryProducts';
 import MainCategoryProducts from './pages/MainCategoryProducts';
 import ProductGroupProducts from './pages/ProductGroupProducts';
@@ -71,6 +72,11 @@ const HomeWithRedirect = () => {
         if (activeOrderId && activeStay !== 'false') {
             return <Navigate to={`/admin/delivery-order/${activeOrderId}`} replace />;
         }
+        const activePorterId = localStorage.getItem('active_delivery_porter_id');
+        const activePorterStay = localStorage.getItem('active_delivery_porter_stay');
+        if (activePorterId && activePorterStay !== 'false') {
+            return <Navigate to={`/admin/delivery-porter/${activePorterId}`} replace />;
+        }
         return <Navigate to="/delivery-dashboard" replace />;
     }
 
@@ -120,7 +126,13 @@ const RoleRedirectHandler = () => {
                 if (activeOrderId && activeStay !== 'false') {
                     navigate(`/admin/delivery-order/${activeOrderId}`, { replace: true });
                 } else {
-                    navigate('/delivery-dashboard', { replace: true });
+                    const activePorterId = localStorage.getItem('active_delivery_porter_id');
+                    const activePorterStay = localStorage.getItem('active_delivery_porter_stay');
+                    if (activePorterId && activePorterStay !== 'false') {
+                        navigate(`/admin/delivery-porter/${activePorterId}`, { replace: true });
+                    } else {
+                        navigate('/delivery-dashboard', { replace: true });
+                    }
                 }
                 return;
             }
@@ -511,6 +523,22 @@ function App() {
                                         element={
                                             <PrivateRoute adminOnly={true}>
                                                 <DeliveryActiveOrder />
+                                            </PrivateRoute>
+                                        }
+                                    />
+                                    <Route
+                                        path="/admin/delivery-porter/:id"
+                                        element={
+                                            <PrivateRoute adminOnly={true}>
+                                                <DeliveryPorterTrip />
+                                            </PrivateRoute>
+                                        }
+                                    />
+                                    <Route
+                                        path="/admin/delivery-porter"
+                                        element={
+                                            <PrivateRoute adminOnly={true}>
+                                                <DeliveryPorterTrip />
                                             </PrivateRoute>
                                         }
                                     />

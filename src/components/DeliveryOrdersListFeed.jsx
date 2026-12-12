@@ -3,15 +3,20 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Clock, Package, Trash2, AlertTriangle, CheckCircle } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useUpdateOrderStatus, useDeleteOrder } from '../hooks/queries/useOrders';
+import { useDeletePorterRequest } from '../hooks/queries/usePorterRequests';
 import { playSuccessSound } from '../utils/soundHelper';
 import { CartoonCoin } from './CartoonCoin';
 import SwipeActionButton from './SwipeActionButton';
+import DeliveryPorterCard from './DeliveryPorterCard';
 import { formatOrderBannerTime } from '../utils/dateUtils';
 import { formatOrderDeliveryTime } from '../utils/storeHelpers';
 
 const DeliveryOrdersListFeed = ({
     orders = [],
+    porterRequests = [],
     onSelectOrder,
+    onSelectPorter,
+    filterType = 'All',
     searchQuery = '',
     paddingBottomClass = 'pb-36',
     isStore = false
@@ -19,6 +24,7 @@ const DeliveryOrdersListFeed = ({
     const { t } = useLanguage();
     const { mutateAsync: updateOrderStatus } = useUpdateOrderStatus();
     const { mutateAsync: deleteOrder } = useDeleteOrder();
+    const { mutateAsync: deletePorterRequest } = useDeletePorterRequest();
 
     const [orderToCancel, setOrderToCancel] = useState(null);
     const [showCancelPopup, setShowCancelPopup] = useState(false);
@@ -104,6 +110,51 @@ const DeliveryOrdersListFeed = ({
             return getOrderTimeMs(b) - getOrderTimeMs(a);
         });
 
+    const filteredFeedOrders = (filterType === 'Porter' || isStore) && filterType === 'Porter'
+        ? []
+        : feedOrders;
+
+    const getPorterCategoryRank = (status) => {
+        if (!status || status === 'Pending') return 1;
+        if (status === 'In Progress' || status === 'Confirmed') return 0;
+        if (status === 'Completed') return 2;
+        if (status === 'Cancelled') return 3;
+        return 4;
+    };
+
+    const feedPorterRequests = (isStore || filterType === 'Orders')
+        ? []
+        : porterRequests
+            .filter((p) => {
+                if (!searchQuery || !searchQuery.trim()) return true;
+                const q = searchQuery.toLowerCase().trim();
+                const cleanQ = q.replace(/^#+/, '').trim();
+                if (!cleanQ) return true;
+                const pId = String(p._id || p.id || '').toLowerCase();
+                const pShort = pId.slice(-6);
+                return (
+                    pId.includes(cleanQ) ||
+                    pShort.includes(cleanQ) ||
+                    (p.senderName || '').toLowerCase().includes(cleanQ) ||
+                    (p.senderMobile || '').toLowerCase().includes(cleanQ) ||
+                    (p.receiverName || '').toLowerCase().includes(cleanQ) ||
+                    (p.pickupAddress || '').toLowerCase().includes(cleanQ) ||
+                    (p.dropAddress || '').toLowerCase().includes(cleanQ) ||
+                    (p.serviceLabel || '').toLowerCase().includes(cleanQ) ||
+                    (p.status || '').toLowerCase().includes(cleanQ)
+                );
+            })
+            .slice();
+
+    // Combine orders & porter bookings cleanly by priority rank then newest first
+    const combinedFeed = [
+        ...filteredFeedOrders.map(o => ({ kind: 'order', item: o, rank: getFeedCategoryRank(o.status), time: getOrderTimeMs(o) })),
+        ...feedPorterRequests.map(p => ({ kind: 'porter', item: p, rank: getPorterCategoryRank(p.status), time: getOrderTimeMs(p) }))
+    ].sort((a, b) => {
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        return b.time - a.time;
+    });
+
     const formatOrderTime = (order) => {
         const ms = getOrderTimeMs(order);
         if (!ms) return '';
@@ -135,13 +186,17 @@ const DeliveryOrdersListFeed = ({
         }
     };
 
-    // Delete cancelled order action
+    // Delete cancelled order or porter booking action
     const handleConfirmDelete = async () => {
         if (!orderToDelete || isDeleting) return;
         setIsDeleting(true);
         try {
             const id = orderToDelete._id || orderToDelete.id;
-            await deleteOrder(id);
+            if (orderToDelete.__isPorter) {
+                await deletePorterRequest(id);
+            } else {
+                await deleteOrder(id);
+            }
             playSuccessSound();
             setShowDeletePopup(false);
             setOrderToDelete(null);
@@ -155,7 +210,7 @@ const DeliveryOrdersListFeed = ({
 
     return (
         <div className={`space-y-2.5 sm:space-y-3 w-full ${paddingBottomClass}`}>
-            {feedOrders.length === 0 ? (
+            {combinedFeed.length === 0 ? (
                 <div className="text-center py-16 px-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700">
                     <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-400">
                         <Package size={30} />
@@ -164,11 +219,25 @@ const DeliveryOrdersListFeed = ({
                         {t('No orders right now')}
                     </h3>
                     <p className="text-xs text-gray-500 mt-1">
-                        {t('New customer orders will automatically appear here.')}
+                        {t('New customer orders and Porter bookings will automatically appear here.')}
                     </p>
                 </div>
             ) : (
-                feedOrders.map((order) => {
+                combinedFeed.map(({ kind, item }) => {
+                    if (kind === 'porter') {
+                        return (
+                            <DeliveryPorterCard
+                                key={`porter-${item._id || item.id}`}
+                                booking={item}
+                                onSelect={(b) => onSelectPorter?.(b)}
+                                onDelete={(b) => {
+                                    setOrderToDelete({ ...b, __isPorter: true });
+                                    setShowDeletePopup(true);
+                                }}
+                            />
+                        );
+                    }
+                    const order = item;
                     const orderIdShort = String(order._id || order.id || '000000').slice(-6).toUpperCase();
                     const deliveryCharge = order.shipping !== undefined && order.shipping !== null
                         ? order.shipping
@@ -455,10 +524,12 @@ const DeliveryOrdersListFeed = ({
                             {/* Customer snippet */}
                             <div className="bg-gray-50 dark:bg-gray-800/80 rounded-2xl p-3 text-xs text-gray-700 dark:text-gray-200">
                                 <p className="font-bold text-gray-900 dark:text-white truncate">
-                                    {orderToDelete.shippingAddress?.name || t('Customer')}
+                                    {orderToDelete.shippingAddress?.name || orderToDelete.senderName || t('Customer')}
                                 </p>
                                 <p className="text-[11px] text-gray-600 dark:text-gray-300 truncate">
-                                    {orderToDelete.shippingAddress?.street || ''}, {orderToDelete.shippingAddress?.city || 'Ilayangudi'}
+                                    {orderToDelete.__isPorter
+                                        ? `${orderToDelete.pickupAddress || ''} → ${orderToDelete.dropAddress || ''}`
+                                        : `${orderToDelete.shippingAddress?.street || ''}, ${orderToDelete.shippingAddress?.city || 'Ilayangudi'}`}
                                 </p>
                             </div>
 

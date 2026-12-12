@@ -563,12 +563,50 @@ const NotificationOverlay = () => {
             }
         };
 
+        const handlePorterCreated = (booking) => {
+            if (!isDeliveryBoy) return;
+            const pId = String(booking?._id || booking?.id || '');
+            if (!pId || knownOrderIdsRef.current.has(`porter-${pId}`)) return;
+
+            const activePagePorterId = location.pathname.startsWith('/admin/delivery-porter/')
+                ? location.pathname.split('/admin/delivery-porter/')[1]?.split('/')[0]?.split('?')[0]
+                : null;
+            if (activePagePorterId && pId === activePagePorterId) return;
+
+            knownOrderIdsRef.current.add(`porter-${pId}`);
+            queryClient.invalidateQueries({ queryKey: ['porter'] });
+
+            playOrderPlacedSound();
+            if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                navigator.vibrate([200, 80, 200]);
+            }
+
+            if (typeof document !== 'undefined' && document.hidden && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+                try {
+                    const shortId = String(booking._id || booking.id || '000').slice(-6).toUpperCase();
+                    const notif = new Notification(`🚚 New Porter Booking #${shortId} - ₹${booking.deliveryCharge ?? 20}`, {
+                        body: `${booking.serviceLabel || 'Porter'} • ${booking.pickupAddress || ''} → ${booking.dropAddress || ''}`,
+                        icon: '/floating-logo.jpg',
+                        tag: `porter-${pId}`
+                    });
+                    notif.onclick = () => {
+                        window.focus();
+                        navigate(`/admin/delivery-porter/${pId}`);
+                    };
+                } catch (err) {
+                    console.warn('System porter notification error:', err);
+                }
+            }
+        };
+
         socket.on('order:updated', handleOrderUpdated);
         socket.on('order:created', handleOrderCreated);
+        socket.on('porter:created', handlePorterCreated);
 
         return () => {
             socket.off('order:updated', handleOrderUpdated);
             socket.off('order:created', handleOrderCreated);
+            socket.off('porter:created', handlePorterCreated);
         };
     }, [socket, user, isDeliveryBoy, isDeliveryPage, skippedOrderIds, t, navigate, queryClient, location.pathname]);
 

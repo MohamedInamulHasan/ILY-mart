@@ -82,6 +82,25 @@ export const SocketProvider = ({ children }) => {
             queryClient.invalidateQueries({ queryKey: ['services'] });
         });
 
+        newSocket.on('porter:created', (newBooking) => {
+            queryClient.invalidateQueries({ queryKey: ['porter'] });
+            window.dispatchEvent(new CustomEvent('porter:refresh', { detail: newBooking }));
+        });
+
+        newSocket.on('porter:updated', (updatedBooking) => {
+            queryClient.invalidateQueries({ queryKey: ['porter'] });
+            if (updatedBooking && (updatedBooking._id || updatedBooking.id)) {
+                window.dispatchEvent(new CustomEvent('porter:status_updated', {
+                    detail: {
+                        id: updatedBooking._id || updatedBooking.id,
+                        status: updatedBooking.status,
+                        booking: updatedBooking
+                    }
+                }));
+            }
+            window.dispatchEvent(new CustomEvent('porter:refresh', { detail: updatedBooking }));
+        });
+
         newSocket.on('category:updated', () => {
             try {
                 localStorage.removeItem('homly_cached_categories_v3');

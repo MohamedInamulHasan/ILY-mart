@@ -14,6 +14,7 @@ import { safeNavigateBack } from '../utils/useBackButton';
 import AuthContext, { useAuth } from '../context/AuthContext';
 import { useUserProfile, useUpdateProfile } from '../hooks/queries/useUsers';
 import { useOrders } from '../hooks/queries/useOrders';
+import { usePorterRequests } from '../hooks/queries/usePorterRequests';
 import { useStores } from '../hooks/queries/useStores';
 import { useServices } from '../hooks/queries/useServices';
 import { useData } from '../context/DataContext';
@@ -386,11 +387,15 @@ const Profile = () => {
     const isAdminView = isAdmin || isStoreAdmin || isServiceAdmin || isDeliveryBoy;
 
     const { data: allOrders = [] } = useOrders({}, { enabled: Boolean(isDeliveryBoy || isAdmin || isStoreAdmin) });
+    const { data: allPorterRequests = [] } = usePorterRequests({ enabled: Boolean(isDeliveryBoy || isAdmin) });
     const pendingOrdersCount = useMemo(() => {
         if (!isDeliveryBoy && !isAdmin) return 0;
         const list = Array.isArray(allOrders) ? allOrders : (allOrders?.data || []);
-        return list.filter(o => ['Processing', 'Pending', 'Order Placed'].includes(o.status)).length;
-    }, [isDeliveryBoy, isAdmin, allOrders]);
+        const pList = Array.isArray(allPorterRequests) ? allPorterRequests : (allPorterRequests?.data || []);
+        const orderPending = list.filter(o => ['Processing', 'Pending', 'Order Placed'].includes(o.status)).length;
+        const porterPending = pList.filter(p => p.status === 'Pending').length;
+        return orderPending + porterPending;
+    }, [isDeliveryBoy, isAdmin, allOrders, allPorterRequests]);
 
     const explicitStoreId = localStorage.getItem('my_store_id');
     const myStore = useMemo(() => {
@@ -617,6 +622,27 @@ const Profile = () => {
                     </div>
                 )}
 
+                {/* Services & Delivery Section */}
+                <div className="mb-3">
+                     <h3 className="text-[14px] sm:text-[14.5px] font-bold text-gray-900 dark:text-white mb-2 px-1 tracking-tight">{t('Services & Delivery')}</h3>
+                     <div className="bg-white dark:bg-gray-800/50 rounded-2xl p-1.5 sm:p-2 flex flex-col items-center shadow-sm border border-gray-100 dark:border-gray-700">
+                          <MenuLink
+                              to="/services"
+                              icon={<Wrench size={17} strokeWidth={2} />}
+                              title={t('Services')}
+                              subtitle={t('Electrician, plumber, AC repair & home services')}
+                          />
+                          <div className="h-[1px] w-[calc(100%-4rem)] ml-auto bg-gray-200/60 dark:bg-gray-700/60 mr-3.5"></div>
+
+                          <MenuLink
+                              to="/porter"
+                              icon={<Truck size={17} strokeWidth={2} />}
+                              title={t('Porter')}
+                              subtitle={t('Send parcel, pickup & drop, ride & shop delivery')}
+                          />
+                     </div>
+                </div>
+
                 {/* Account Section */}
                 <div className="mb-3">
                      <h3 className="text-[14px] sm:text-[14.5px] font-bold text-gray-900 dark:text-white mb-2 px-1 tracking-tight">{t('Account')}</h3>
@@ -629,17 +655,6 @@ const Profile = () => {
                           <div className="h-[1px] w-[calc(100%-4rem)] ml-auto bg-gray-200/60 dark:bg-gray-700/60 mr-3.5"></div>
 
                           <MenuLink to="/saved-products" icon={<Bookmark size={17} strokeWidth={2} />} title={t('Saved Products')} />
-                          <div className="h-[1px] w-[calc(100%-4rem)] ml-auto bg-gray-200/60 dark:bg-gray-700/60 mr-3.5"></div>
-
-                          <MenuLink to="/services" icon={<Wrench size={17} strokeWidth={2} />} title={t('Services')} />
-                          <div className="h-[1px] w-[calc(100%-4rem)] ml-auto bg-gray-200/60 dark:bg-gray-700/60 mr-3.5"></div>
-
-                          <MenuLink
-                              to="/porter"
-                              icon={<Truck size={17} strokeWidth={2} />}
-                              title={t('Porter')}
-                              subtitle={t('Send parcel, pickup & drop, ride & shop delivery')}
-                          />
                           <div className="h-[1px] w-[calc(100%-4rem)] ml-auto bg-gray-200/60 dark:bg-gray-700/60 mr-3.5"></div>
 
                           {/* Settings Dropdown/Accordion */}
