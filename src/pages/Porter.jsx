@@ -6,15 +6,21 @@ import {
     Loader2,
     Clock,
     ExternalLink,
-    MapPin
+    MapPin,
+    Package,
+    Truck,
+    CheckCircle,
+    RotateCcw
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { apiService } from '../utils/api';
+import { formatOrderDateTime } from '../utils/dateUtils';
 import { safeNavigateBack, registerModalBackHandler } from '../utils/useBackButton';
 import { openExternalLink } from '../utils/linkHelper';
 import { playOrderPlacedSound, unlockAudio } from '../utils/soundHelper';
 import PorterMap, { calculateHaversineKm } from '../components/PorterMap';
+import PorterBookingDetails from '../components/PorterBookingDetails';
 
 const PORTER_OPTIONS = [
     {
@@ -109,6 +115,7 @@ const Porter = () => {
     const dropAddressRef = useRef(null);
 
     const [selectedOption, setSelectedOption] = useState(null);
+    const [selectedBookingDetails, setSelectedBookingDetails] = useState(null);
     const [isCheckoutStep, setIsCheckoutStep] = useState(false);
     const [pickupCoords, setPickupCoords] = useState(null);
     const [dropCoords, setDropCoords] = useState(null);
@@ -170,6 +177,11 @@ const Porter = () => {
                 setFormError('');
             });
         }
+        if (selectedBookingDetails) {
+            return registerModalBackHandler(() => {
+                setSelectedBookingDetails(null);
+            });
+        }
         if (selectedOption) {
             return registerModalBackHandler(() => {
                 setSelectedOption(null);
@@ -178,7 +190,7 @@ const Porter = () => {
                 setFormError('');
             });
         }
-    }, [selectedOption, isCheckoutStep, submittedBooking, pinAlert]);
+    }, [selectedOption, isCheckoutStep, submittedBooking, pinAlert, selectedBookingDetails]);
 
     const handleSelectOption = (option) => {
         const defaults = parseSavedUserDefaults(user);
@@ -738,7 +750,19 @@ const Porter = () => {
         );
     }
 
-    // 4. Four Image Cards View (2 per row) + Delivery Panel Style Recent Bookings
+    // Booking Details Page (Matches OrderDetails.jsx when clicking a booking card)
+    if (selectedBookingDetails) {
+        const detailCharge = selectedBookingDetails.deliveryCharge ?? calculatePorterCharge(selectedBookingDetails.distanceKm).deliveryCharge;
+        return (
+            <PorterBookingDetails
+                booking={selectedBookingDetails}
+                charge={detailCharge}
+                onBack={() => setSelectedBookingDetails(null)}
+            />
+        );
+    }
+
+    // 4. Four Image Cards View (2 per row) + Orders-Page-Style Recent Bookings
     return (
         <div className="min-h-screen bg-[#E8EAEF] dark:bg-gray-900 pb-16 transition-colors duration-200">
             <div className="fixed top-0 left-0 right-0 z-[100] w-full bg-[#CBF9B2] dark:bg-[#CBF9B2] rounded-b-[2.5rem] px-4 pt-3.5 pb-3.5 shadow-sm overflow-hidden">
@@ -806,94 +830,86 @@ const Porter = () => {
                                 <Loader2 size={20} className="animate-spin text-[#2E5A2E]" />
                             </div>
                         ) : (
-                            <div className="space-y-3">
+                            <div className="space-y-3.5">
                                 {myRequests.map((reqItem) => {
-                                    const isRide = reqItem.serviceType === 'book_ride';
                                     const shortId = String(reqItem._id || '000000').slice(-6).toUpperCase();
                                     const charge = reqItem.deliveryCharge ?? calculatePorterCharge(reqItem.distanceKm).deliveryCharge;
+                                    const status = reqItem.status || 'Pending';
+                                    const optionMeta = PORTER_OPTIONS.find(o => o.id === reqItem.serviceType) || PORTER_OPTIONS[0];
+
+                                    const statusBadgeColor =
+                                        status === 'Completed' ? 'bg-emerald-600/80 text-white' :
+                                        status === 'Cancelled' ? 'bg-rose-600/80 text-white' :
+                                        (status === 'Confirmed' || status === 'In Progress') ? 'bg-sky-600/80 text-white' :
+                                        'bg-amber-500/80 text-white';
+
+                                    const renderBadgeIcon = () => {
+                                        if (status === 'Completed') return <CheckCircle size={13} className="mr-1 stroke-[2.5] text-white" />;
+                                        if (status === 'Confirmed' || status === 'In Progress') return <Truck size={13} className="mr-1 stroke-[2.5] text-white" />;
+                                        if (status === 'Cancelled') return <RotateCcw size={13} className="mr-1 stroke-[2.5] text-white" />;
+                                        return <Clock size={13} className="mr-1 stroke-[2.5] text-white" />;
+                                    };
+
                                     return (
                                         <div
                                             key={reqItem._id}
-                                            className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden shadow-xs"
+                                            onClick={() => setSelectedBookingDetails(reqItem)}
+                                            className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden transition-all duration-300 cursor-pointer group relative"
                                         >
-                                            {/* Upper Header Row: ID on Left & Status Tag on Right */}
-                                            <div className="px-4 pt-3 pb-2 flex items-center justify-between">
-                                                <span className="text-xs sm:text-sm font-bold font-mono text-gray-500 dark:text-gray-400">
-                                                    #{shortId}
-                                                </span>
-                                                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                                                    reqItem.status === 'Completed'
-                                                        ? 'bg-emerald-100 text-emerald-700'
-                                                        : reqItem.status === 'Cancelled'
-                                                            ? 'bg-red-100 text-red-700'
-                                                            : 'bg-amber-100 text-amber-800'
-                                                }`}>
-                                                    {t(reqItem.status || 'Pending')}
-                                                </span>
-                                            </div>
-
-                                            <div className="mx-4 h-px bg-gray-100 dark:bg-gray-700" />
-
-                                            <div className="p-4 sm:p-5 space-y-3.5">
-                                                <div className="flex gap-3 text-left">
-                                                    <div className="flex flex-col items-center pt-1.5 shrink-0">
-                                                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
-                                                        <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1.5 min-h-[40px]" />
-                                                        <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
-                                                    </div>
-                                                    <div className="flex-1 min-w-0 space-y-3">
-                                                        <div className="space-y-0.5">
-                                                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                                                                {isRide ? t('Pickup') : t('Sender Details')}
-                                                            </p>
-                                                            <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{reqItem.senderName}</p>
-                                                            {reqItem.senderMobile && (
-                                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{reqItem.senderMobile}</p>
-                                                            )}
-                                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.pickupAddress}</p>
-                                                            {reqItem.pickupMapUrl && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => openExternalLink(reqItem.pickupMapUrl)}
-                                                                    className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
-                                                                >
-                                                                    <span>{t('Pickup Pin')}</span>
-                                                                    <ExternalLink size={11} />
-                                                                </button>
-                                                            )}
+                                            <div className="p-4 sm:p-5">
+                                                {/* Upper Row: Icon + ID + Date/Time on Left & Status Tag on Right */}
+                                                <div className="flex justify-between items-center gap-2 mb-3 pb-2.5 border-b border-gray-100/60 dark:border-gray-700/40">
+                                                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                                                        <div className="p-1.5 bg-green-50 dark:bg-[#CBF9B2]/10 rounded-lg text-[#2E5A2E] dark:text-[#CBF9B2] flex-shrink-0">
+                                                            <Package size={18} />
                                                         </div>
-
-                                                        <div className="space-y-0.5">
-                                                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                                                                {isRide ? t('Drop') : t('Receiver Details')}
+                                                        <div className="flex-1 min-w-0">
+                                                            <p className="text-xs md:text-sm font-semibold text-gray-900 dark:text-white truncate">#{shortId}</p>
+                                                            <p className="text-[11px] md:text-xs text-gray-500 dark:text-gray-400 truncate">
+                                                                {formatOrderDateTime(reqItem.createdAt)}
                                                             </p>
-                                                            {!isRide && reqItem.receiverName && (
-                                                                <>
-                                                                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{reqItem.receiverName}</p>
-                                                                    {reqItem.receiverMobile && (
-                                                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{reqItem.receiverMobile}</p>
-                                                                    )}
-                                                                </>
-                                                            )}
-                                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.dropAddress}</p>
-                                                            {reqItem.dropMapUrl && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => openExternalLink(reqItem.dropMapUrl)}
-                                                                    className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
-                                                                >
-                                                                    <span>{t('Drop Pin')}</span>
-                                                                    <ExternalLink size={11} />
-                                                                </button>
-                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 flex-shrink-0">
+                                                        <div className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] md:text-xs font-bold shadow-xs select-none ${statusBadgeColor}`}>
+                                                            {renderBadgeIcon()}
+                                                            <span className="font-bold text-white">{t(status)}</span>
                                                         </div>
                                                     </div>
                                                 </div>
 
-                                                <div className="pt-2.5 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between text-gray-900 dark:text-white">
-                                                    <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">{t(reqItem.serviceLabel)}</span>
-                                                    <div className="text-sm font-extrabold text-gray-900 dark:text-white">
-                                                        {t('Total')}: ₹{charge}
+                                                {/* Body Row: Service Thumbnail + Service Method & Pickup -> Drop */}
+                                                <div className="py-1 flex items-center gap-3">
+                                                    <div className={`h-14 w-14 rounded-xl border border-gray-100 dark:border-gray-700 overflow-hidden flex-shrink-0 ${optionMeta.bgClass}`}>
+                                                        <img
+                                                            src={optionMeta.image}
+                                                            alt={t(reqItem.serviceLabel || optionMeta.title)}
+                                                            className="h-full w-full object-cover"
+                                                        />
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <h4 className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                                                            {t(reqItem.serviceLabel || optionMeta.title)}
+                                                        </h4>
+                                                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                                                            {reqItem.pickupAddress} → {reqItem.dropAddress}
+                                                        </p>
+                                                        {reqItem.distanceKm != null && (
+                                                            <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">
+                                                                {reqItem.distanceKm} km
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                {/* Bottom Footer Row: Total Amount Left & Details Right */}
+                                                <div className="mt-2.5 pt-2.5 border-t border-gray-100 dark:border-gray-700/80 flex justify-between items-center">
+                                                    <div>
+                                                        <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-none mb-1">{t('Total Amount')}</p>
+                                                        <p className="font-bold text-[15px] sm:text-[16px] text-gray-900 dark:text-white leading-tight">₹{charge}</p>
+                                                    </div>
+                                                    <div className="text-[#2E5A2E] dark:text-[#CBF9B2] text-xs font-semibold hover:opacity-80 transition-opacity">
+                                                        {t('Details')}
                                                     </div>
                                                 </div>
                                             </div>
