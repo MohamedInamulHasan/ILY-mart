@@ -1,23 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { ArrowLeft, MapPin, Navigation, Loader2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 const DEFAULT_CENTER = [9.6282, 78.6271]; // Ilayangudi
 
-const createPinIcon = (type) => {
+const createPinIcon = (type, labelText) => {
     const isPickup = type === 'pickup';
     const bgColor = isPickup ? '#16A34A' : '#DC2626';
-    const label = isPickup ? 'P' : 'D';
     return L.divIcon({
         className: 'custom-porter-pin',
         html: `
-            <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);">
-                <div style="width:34px;height:34px;border-radius:9999px 9999px 9999px 4px;transform:rotate(-45deg);background:${bgColor};border:3px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;">
-                    <span style="transform:rotate(45deg);color:#ffffff;font-weight:800;font-size:13px;font-family:sans-serif;">${label}</span>
+            <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);cursor:pointer;">
+                <div style="background:#ffffff;color:#111827;font-weight:700;font-size:11px;font-family:sans-serif;padding:2px 8px;border-radius:9999px;border:1px solid rgba(0,0,0,0.12);box-shadow:0 2px 6px rgba(0,0,0,0.2);margin-bottom:4px;white-space:nowrap;">
+                    ${labelText}
                 </div>
-                <div style="width:8px;height:3px;border-radius:9999px;background:rgba(0,0,0,0.28);margin-top:2px;"></div>
+                <div style="width:26px;height:26px;border-radius:9999px 9999px 9999px 4px;transform:rotate(-45deg);background:${bgColor};border:2.5px solid #ffffff;box-shadow:0 4px 10px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">
+                    <span style="width:7px;height:7px;border-radius:9999px;background:#ffffff;display:block;"></span>
+                </div>
+                <div style="width:7px;height:3px;border-radius:9999px;background:rgba(0,0,0,0.25);margin-top:2px;"></div>
             </div>
         `,
         iconSize: [0, 0],
@@ -42,13 +44,11 @@ export const calculateHaversineKm = (a, b) => {
 
 const PorterMap = ({
     serviceTitle,
-    activePinMode,
-    onChangePinMode,
     pickupCoords,
     dropCoords,
-    onPinPlaced,
-    onDetectGps,
-    isDetectingGps,
+    onMapClick,
+    onRemovePin,
+    onPinDrag,
     onBack
 }) => {
     const { t } = useLanguage();
@@ -57,17 +57,22 @@ const PorterMap = ({
     const pickupMarkerRef = useRef(null);
     const dropMarkerRef = useRef(null);
     const routeLineRef = useRef(null);
-    const activePinModeRef = useRef(activePinMode);
-    const onPinPlacedRef = useRef(onPinPlaced);
+    const onMapClickRef = useRef(onMapClick);
+    const onRemovePinRef = useRef(onRemovePin);
+    const onPinDragRef = useRef(onPinDrag);
     const [tileFallbackUsed, setTileFallbackUsed] = useState(false);
 
     useEffect(() => {
-        activePinModeRef.current = activePinMode;
-    }, [activePinMode]);
+        onMapClickRef.current = onMapClick;
+    }, [onMapClick]);
 
     useEffect(() => {
-        onPinPlacedRef.current = onPinPlaced;
-    }, [onPinPlaced]);
+        onRemovePinRef.current = onRemovePin;
+    }, [onRemovePin]);
+
+    useEffect(() => {
+        onPinDragRef.current = onPinDrag;
+    }, [onPinDrag]);
 
     useEffect(() => {
         if (!containerRef.current || mapRef.current) return;
@@ -101,8 +106,8 @@ const PorterMap = ({
         googleLayer.addTo(map);
 
         map.on('click', (e) => {
-            if (e?.latlng && typeof onPinPlacedRef.current === 'function') {
-                onPinPlacedRef.current(activePinModeRef.current, e.latlng.lat, e.latlng.lng);
+            if (e?.latlng && typeof onMapClickRef.current === 'function') {
+                onMapClickRef.current(e.latlng.lat, e.latlng.lng);
             }
         });
 
@@ -127,17 +132,20 @@ const PorterMap = ({
         const map = mapRef.current;
         if (!map) return;
 
-        // Pickup marker
         if (pickupCoords && pickupCoords.lat != null && pickupCoords.lng != null) {
             const latLng = [pickupCoords.lat, pickupCoords.lng];
             if (!pickupMarkerRef.current) {
                 const marker = L.marker(latLng, {
-                    icon: createPinIcon('pickup'),
+                    icon: createPinIcon('pickup', t('Pickup')),
                     draggable: true
                 }).addTo(map);
+                marker.on('click', (ev) => {
+                    L.DomEvent.stopPropagation(ev);
+                    onRemovePinRef.current?.('pickup');
+                });
                 marker.on('dragend', () => {
                     const pos = marker.getLatLng();
-                    onPinPlacedRef.current?.('pickup', pos.lat, pos.lng);
+                    onPinDragRef.current?.('pickup', pos.lat, pos.lng);
                 });
                 pickupMarkerRef.current = marker;
             } else {
@@ -148,17 +156,20 @@ const PorterMap = ({
             pickupMarkerRef.current = null;
         }
 
-        // Drop marker
         if (dropCoords && dropCoords.lat != null && dropCoords.lng != null) {
             const latLng = [dropCoords.lat, dropCoords.lng];
             if (!dropMarkerRef.current) {
                 const marker = L.marker(latLng, {
-                    icon: createPinIcon('drop'),
+                    icon: createPinIcon('drop', t('Drop')),
                     draggable: true
                 }).addTo(map);
+                marker.on('click', (ev) => {
+                    L.DomEvent.stopPropagation(ev);
+                    onRemovePinRef.current?.('drop');
+                });
                 marker.on('dragend', () => {
                     const pos = marker.getLatLng();
-                    onPinPlacedRef.current?.('drop', pos.lat, pos.lng);
+                    onPinDragRef.current?.('drop', pos.lat, pos.lng);
                 });
                 dropMarkerRef.current = marker;
             } else {
@@ -169,7 +180,6 @@ const PorterMap = ({
             dropMarkerRef.current = null;
         }
 
-        // Route line
         if (routeLineRef.current) {
             map.removeLayer(routeLineRef.current);
             routeLineRef.current = null;
@@ -179,91 +189,57 @@ const PorterMap = ({
             const pLatLng = [pickupCoords.lat, pickupCoords.lng];
             const dLatLng = [dropCoords.lat, dropCoords.lng];
             routeLineRef.current = L.polyline([pLatLng, dLatLng], {
-                color: '#2E5A2E',
-                weight: 4,
-                opacity: 0.85,
+                color: '#111827',
+                weight: 3.5,
+                opacity: 0.75,
                 dashArray: '8, 8'
             }).addTo(map);
 
             const bounds = L.latLngBounds([pLatLng, dLatLng]);
             map.fitBounds(bounds, { padding: [55, 55], maxZoom: 16, animate: true });
-        } else if (pickupCoords?.lat != null && activePinMode === 'pickup') {
-            map.panTo([pickupCoords.lat, pickupCoords.lng], { animate: true });
-        } else if (dropCoords?.lat != null && activePinMode === 'drop') {
-            map.panTo([dropCoords.lat, dropCoords.lng], { animate: true });
         }
-    }, [pickupCoords, dropCoords]);
+    }, [pickupCoords, dropCoords, t]);
 
-    const distanceKm = calculateHaversineKm(pickupCoords, dropCoords);
+    const statusText = !pickupCoords
+        ? t('Tap map to pin Pickup')
+        : !dropCoords
+            ? t('Tap map to pin Drop (click pin to remove)')
+            : t('Pickup & Drop pinned (click pin to remove)');
 
     return (
-        <div className="relative w-full h-[45dvh] min-h-[260px] shrink-0 bg-emerald-50 dark:bg-gray-800 overflow-hidden select-none">
+        <div className="relative w-full h-[44dvh] min-h-[250px] shrink-0 bg-gray-100 dark:bg-gray-800 overflow-hidden select-none">
             <div ref={containerRef} className="w-full h-full z-0" />
 
-            {/* Top Floating Header Overlay */}
-            <div className="absolute top-3 left-3 right-3 z-[400] flex items-center justify-between gap-2 pointer-events-none">
-                <div className="flex items-center gap-2 pointer-events-auto">
-                    <button
-                        type="button"
-                        onClick={onBack}
-                        className="w-9 h-9 rounded-full bg-white/95 dark:bg-gray-900/95 text-gray-900 dark:text-white shadow-md border border-gray-200/80 dark:border-gray-700 flex items-center justify-center active:scale-95 transition-transform"
-                        aria-label={t('Back')}
-                    >
-                        <ArrowLeft size={18} />
-                    </button>
-                    <div className="px-3 py-1.5 rounded-full bg-white/95 dark:bg-gray-900/95 shadow-md border border-gray-200/80 dark:border-gray-700 flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-[#2E5A2E]" />
-                        <span className="text-xs font-bold text-gray-900 dark:text-white">{t(serviceTitle)}</span>
-                        {distanceKm !== null && (
-                            <span className="text-[11px] font-extrabold text-[#2E5A2E] dark:text-[#CBF9B2] bg-[#CBF9B2]/60 dark:bg-[#2E5A2E]/40 px-2 py-0.5 rounded-full">
-                                ~{distanceKm} km
-                            </span>
-                        )}
-                    </div>
-                </div>
-
+            {/* Top Floating Header Overlay - Clean Back Button + Service Name Only */}
+            <div className="absolute top-3 left-3 right-3 z-[400] flex items-center gap-2 pointer-events-none">
                 <button
                     type="button"
-                    onClick={onDetectGps}
-                    disabled={isDetectingGps}
-                    className="pointer-events-auto px-3 py-1.5 rounded-full bg-white/95 dark:bg-gray-900/95 text-[#2E5A2E] dark:text-[#CBF9B2] shadow-md border border-gray-200/80 dark:border-gray-700 flex items-center gap-1.5 text-xs font-bold active:scale-95 transition-transform disabled:opacity-60"
+                    onClick={onBack}
+                    className="pointer-events-auto w-9 h-9 rounded-full bg-white/95 dark:bg-gray-900/95 text-gray-900 dark:text-white shadow-md border border-gray-200/80 dark:border-gray-700 flex items-center justify-center active:scale-95 transition-transform"
+                    aria-label={t('Back')}
                 >
-                    {isDetectingGps ? <Loader2 size={14} className="animate-spin" /> : <Navigation size={14} />}
-                    <span>{t('GPS')}</span>
+                    <ArrowLeft size={18} />
                 </button>
+                <div className="px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-gray-900/95 shadow-md border border-gray-200/80 dark:border-gray-700">
+                    <span className="text-xs font-bold text-gray-900 dark:text-white">{t(serviceTitle)}</span>
+                </div>
             </div>
 
-            {/* Bottom Floating Pin Selector Bar on Map */}
-            <div className="absolute bottom-7 left-3 right-3 z-[400] flex items-center justify-center gap-2 pointer-events-none">
-                <button
-                    type="button"
-                    onClick={() => onChangePinMode('pickup')}
-                    className={`pointer-events-auto flex-1 max-w-[185px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold shadow-lg border transition-all active:scale-95 ${
-                        activePinMode === 'pickup'
-                            ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-white/90'
-                            : 'bg-white/95 dark:bg-gray-900/95 text-gray-800 dark:text-gray-200 border-gray-200 dark:border-gray-700'
-                    }`}
-                >
-                    <MapPin size={14} className={activePinMode === 'pickup' ? 'text-white' : 'text-emerald-600'} />
-                    <span className="truncate">
-                        {pickupCoords ? `${t('Pickup Pinned')} ✓` : t('Pin Pickup')}
+            {/* Plain Text Pickup & Drop Instruction Pill */}
+            <div className="absolute bottom-7 left-3 right-3 z-[400] flex justify-center pointer-events-none">
+                <div className="px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-gray-900/95 shadow-md border border-gray-200/80 dark:border-gray-700 flex items-center gap-3 text-[11px] font-semibold text-gray-800 dark:text-gray-200">
+                    <span className="flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                        {t('Pickup')}
                     </span>
-                </button>
-
-                <button
-                    type="button"
-                    onClick={() => onChangePinMode('drop')}
-                    className={`pointer-events-auto flex-1 max-w-[185px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold shadow-lg border transition-all active:scale-95 ${
-                        activePinMode === 'drop'
-                            ? 'bg-red-600 text-white border-red-700 ring-2 ring-white/90'
-                            : 'bg-white/95 dark:bg-gray-900/95 text-gray-800 dark:text-gray-200 border-gray-200 dark:border-gray-700'
-                    }`}
-                >
-                    <MapPin size={14} className={activePinMode === 'drop' ? 'text-white' : 'text-red-600'} />
-                    <span className="truncate">
-                        {dropCoords ? `${t('Drop Pinned')} ✓` : t('Pin Drop')}
+                    <span className="text-gray-300 dark:text-gray-600">•</span>
+                    <span className="flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-red-600" />
+                        {t('Drop')}
                     </span>
-                </button>
+                    <span className="text-gray-300 dark:text-gray-600">|</span>
+                    <span className="text-gray-600 dark:text-gray-300 truncate">{statusText}</span>
+                </div>
             </div>
         </div>
     );
