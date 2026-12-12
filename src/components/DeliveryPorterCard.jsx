@@ -80,38 +80,33 @@ const DeliveryPorterCard = ({
                 </div>
 
                 {/* Route Timeline: Green Pickup Dot -> Grey Line -> Red Drop Dot */}
-                <div className="flex gap-3 text-left mt-3">
-                    <div className="flex flex-col items-center pt-1.5 shrink-0">
-                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
-                        <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1 min-h-[36px]" />
-                        <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
-                    </div>
+                <div className="flex flex-col text-left mt-3">
+                    <div className="flex gap-3">
+                        <div className="flex flex-col items-center pt-1.5 shrink-0">
+                            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
+                            <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 mt-1 min-h-[24px]" />
+                        </div>
 
-                    <div className="flex-1 min-w-0 flex flex-col justify-between space-y-2.5">
-                        <div className="space-y-0.5">
-                            <p className="text-xs sm:text-[13px] font-bold text-gray-900 dark:text-white leading-tight">
-                                {t('Pickup')}
+                        <div className="flex-1 min-w-0 pb-3">
+                            <p className="text-sm sm:text-[15px] font-bold text-gray-900 dark:text-white truncate leading-tight">
+                                {t('Pickup')}{booking.senderName ? ` · ${booking.senderName}` : ''}
                             </p>
-                            {booking.senderName && (
-                                <p className="text-sm sm:text-[15px] font-bold text-gray-900 dark:text-white truncate leading-tight">
-                                    {booking.senderName}
-                                </p>
-                            )}
-                            <p className="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 font-medium line-clamp-2 leading-snug">
+                            <p className="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 font-medium line-clamp-2 leading-snug mt-0.5">
                                 {booking.pickupAddress}
                             </p>
                         </div>
+                    </div>
 
-                        <div className="space-y-0.5">
-                            <p className="text-xs sm:text-[13px] font-bold text-gray-900 dark:text-white leading-tight">
-                                {t('Drop')}
+                    <div className="flex gap-3">
+                        <div className="flex flex-col items-center pt-1.5 shrink-0">
+                            <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                            <p className="text-sm sm:text-[15px] font-bold text-gray-900 dark:text-white truncate leading-tight">
+                                {t('Drop')}{booking.serviceType !== 'book_ride' && booking.receiverName ? ` · ${booking.receiverName}` : ''}
                             </p>
-                            {booking.serviceType !== 'book_ride' && booking.receiverName && (
-                                <p className="text-sm sm:text-[15px] font-bold text-gray-900 dark:text-white truncate leading-tight">
-                                    {booking.receiverName}
-                                </p>
-                            )}
-                            <p className="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 font-medium line-clamp-2 leading-snug">
+                            <p className="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 font-medium line-clamp-2 leading-snug mt-0.5">
                                 {booking.dropAddress}
                             </p>
                         </div>
