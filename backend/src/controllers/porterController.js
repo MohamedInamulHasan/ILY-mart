@@ -164,12 +164,32 @@ export const createPorterRequest = async (req, res) => {
     }
 };
 
-// @desc    Get current user's Porter bookings
+// @desc    Get current user's Porter bookings (strictly scoped to Sender's active mobile or user)
 // @route   GET /api/porter/my
 // @access  Private
 export const getMyPorterRequests = async (req, res) => {
     try {
-        const requests = await PorterRequest.find({ user: req.user._id }).sort({ createdAt: -1 }).lean();
+        const rawPhone = (req.query.mobile || req.user?.mobile || req.user?.phone || '').toString().replace(/\D/g, '');
+        const phone10 = rawPhone.slice(-10);
+
+        let query = { _id: null };
+        if (phone10) {
+            const phoneNum = Number(phone10);
+            const phoneRegex = new RegExp(`${phone10}$`);
+            query = {
+                $or: [
+                    { senderMobile: phoneRegex },
+                    { senderMobile: phone10 },
+                    { senderMobile: '91' + phone10 },
+                    { senderMobile: '+91' + phone10 },
+                    ...(Number.isNaN(phoneNum) ? [] : [{ senderMobile: phoneNum }])
+                ]
+            };
+        } else if (req.user?._id) {
+            query = { user: req.user._id };
+        }
+
+        const requests = await PorterRequest.find(query).sort({ createdAt: -1 }).lean();
         res.json({ success: true, data: requests });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Server error fetching Porter bookings' });

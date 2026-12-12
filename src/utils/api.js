@@ -197,7 +197,12 @@ export const apiService = {
     },
     porter: {
         create: (data) => api.post('/porter', data),
-        getMy: () => api.get('/porter/my'),
+        getMy: (params = {}) => {
+            const queryParams = new URLSearchParams();
+            if (params?.mobile) queryParams.append('mobile', params.mobile);
+            const qs = queryParams.toString();
+            return api.get(`/porter/my${qs ? `?${qs}` : ''}`);
+        },
         getAll: () => deduplicatedGet('/porter'),
         getById: (id) => api.get(`/porter/${id}`),
         updateStatus: (id, statusOrPayload) => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -13,6 +13,7 @@ import {
     RotateCcw
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
 import { useLanguage } from '../context/LanguageContext';
 import { apiService } from '../utils/api';
 import { formatOrderDateTime } from '../utils/dateUtils';
@@ -105,7 +106,35 @@ const CashOnDeliveryIcon = () => (
 const Porter = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
+    const { socket } = useSocket();
     const { t, language } = useLanguage();
+
+    const active10DigitMobile = useMemo(() => {
+        let fallbackSavedMobile = '';
+        try {
+            const saved = JSON.parse(localStorage.getItem('user_saved_address') || 'null');
+            fallbackSavedMobile = saved?.mobile || saved?.phone || '';
+        } catch {}
+
+        let userInfoMobile = '';
+        try {
+            const u = JSON.parse(localStorage.getItem('userInfo') || 'null');
+            userInfoMobile = u?.mobile || u?.phone || u?.address?.mobile || '';
+        } catch {}
+
+        const currentMobile = (
+            user?.mobile ||
+            user?.phone ||
+            user?.address?.mobile ||
+            user?.address?.phone ||
+            user?.shippingAddress?.mobile ||
+            fallbackSavedMobile ||
+            userInfoMobile ||
+            ''
+        ).toString();
+
+        return currentMobile ? currentMobile.replace(/\D/g, '').slice(-10) : '';
+    }, [user]);
 
     const senderNameRef = useRef(null);
     const senderMobileRef = useRef(null);
@@ -143,23 +172,53 @@ const Porter = () => {
     const [loadingHistory, setLoadingHistory] = useState(false);
 
     const fetchMyPorterHistory = useCallback(async () => {
-        if (!localStorage.getItem('authToken')) return;
+        if (!localStorage.getItem('authToken')) {
+            setMyRequests([]);
+            return;
+        }
         setLoadingHistory(true);
         try {
-            const res = await apiService.porter.getMy();
+            const res = await apiService.porter.getMy({ mobile: active10DigitMobile });
             if (res?.success && Array.isArray(res.data)) {
                 setMyRequests(res.data);
+            } else {
+                setMyRequests([]);
             }
         } catch {
             // Ignore when unauthenticated
         } finally {
             setLoadingHistory(false);
         }
-    }, []);
+    }, [active10DigitMobile]);
 
     useEffect(() => {
+        setMyRequests([]);
         fetchMyPorterHistory();
-    }, [fetchMyPorterHistory]);
+    }, [fetchMyPorterHistory, user?._id]);
+
+    useEffect(() => {
+        if (!socket) return;
+        const handlePorterUpdated = () => {
+            fetchMyPorterHistory();
+        };
+        socket.on('porter:updated', handlePorterUpdated);
+        return () => socket.off('porter:updated', handlePorterUpdated);
+    }, [socket, fetchMyPorterHistory]);
+
+    // Strictly enforce showing Porter bookings only for the matching Sender user (never everyone)
+    const visibleMyRequests = useMemo(() => {
+        return myRequests.filter((reqItem) => {
+            const bookingSenderPhone = String(reqItem.senderMobile || '').replace(/\D/g, '').slice(-10);
+            if (active10DigitMobile) {
+                return bookingSenderPhone === active10DigitMobile;
+            }
+            if (user?._id) {
+                const reqUserId = typeof reqItem.user === 'object' ? reqItem.user?._id : reqItem.user;
+                return Boolean(reqUserId) && String(reqUserId) === String(user._id);
+            }
+            return false;
+        });
+    }, [myRequests, active10DigitMobile, user?._id]);
 
     useEffect(() => {
         if (pinAlert) {
@@ -882,8 +941,8 @@ const Porter = () => {
                     </div>
                 </div>
 
-                {/* Recent Porter Requests (Delivery Panel Order Card Style) */}
-                {(loadingHistory || myRequests.length > 0) && (
+                {/* Recent Porter Requests (Strictly scoped to matching Sender user) */}
+                {(loadingHistory || visibleMyRequests.length > 0) && (
                     <div>
                         <h2 className="text-sm font-extrabold text-gray-800 dark:text-gray-200 mb-2.5 px-0.5 flex items-center gap-1.5">
                             <Clock size={14} className="text-gray-700 dark:text-gray-300" />
@@ -895,7 +954,7 @@ const Porter = () => {
                             </div>
                         ) : (
                             <div className="space-y-3.5">
-                                {myRequests.map((reqItem) => {
+                                {visibleMyRequests.map((reqItem) => {
                                     const shortId = String(reqItem._id || '000000').slice(-6).toUpperCase();
                                     const charge = reqItem.deliveryCharge ?? calculatePorterCharge(reqItem.distanceKm).deliveryCharge;
                                     const status = reqItem.status || 'Pending';
