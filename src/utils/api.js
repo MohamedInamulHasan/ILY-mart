@@ -195,6 +195,13 @@ export const apiService = {
         updateStatus: (id, status) => api.put(`/service-requests/${id}`, { status }),
         delete: (id) => api.delete(`/service-requests/${id}`)
     },
+    porter: {
+        create: (data) => api.post('/porter', data),
+        getMy: () => api.get('/porter/my'),
+        getAll: () => deduplicatedGet('/porter'),
+        updateStatus: (id, status) => api.put(`/porter/${id}`, { status }),
+        delete: (id) => api.delete(`/porter/${id}`)
+    },
 
     // Orders
     getOrders: (params = {}) => {

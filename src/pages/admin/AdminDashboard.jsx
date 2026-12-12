@@ -57,7 +57,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { compressImage, validateImageSize } from '../../utils/imageCompression';
 import StoreManagement from './StoreManagement';
 import SettingsManagement from './SettingsManagement';
-import ServiceManagement from './ServiceManagement';
+import ServiceManagement from './ServiceManagement'; import PorterManagement from './PorterManagement';
 import useCloudinaryUpload from '../../hooks/useCloudinaryUpload';
 import { isProductScheduled, formatOrderDeliveryTime } from '../../utils/storeHelpers';
 import { openExternalLink } from '../../utils/linkHelper';
@@ -152,6 +152,8 @@ const AdminDashboard = () => {
                     : <ServiceManagement />;
             case 'service-requests':
                 return <ServiceRequestManagement />;
+            case 'porter-requests':
+                return <PorterManagement />;
             case 'cities':
                 return <CityManagement />;
             case 'settings':
@@ -508,6 +510,13 @@ const AdminDashboard = () => {
                                 label={t('Service Requests')}
                                 id="service-requests"
                                 active={activeTab === 'service-requests'}
+                                onClick={setActiveTab}
+                            />
+                            <SidebarItem
+                                icon={<Truck size={20} />}
+                                label={t('Porter Requests')}
+                                id="porter-requests"
+                                active={activeTab === 'porter-requests'}
                                 onClick={setActiveTab}
                             />
                         </>

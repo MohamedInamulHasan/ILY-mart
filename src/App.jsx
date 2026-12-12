@@ -13,7 +13,7 @@ import Orders from './pages/Orders';
 import OrderDetails from './pages/OrderDetails';
 import OrderConfirmation from './pages/OrderConfirmation';
 import News from './pages/News';
-import Services from './pages/Services';
+import Services from './pages/Services'; import Porter from './pages/Porter';
 import SavedProducts from './pages/SavedProducts';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import BulkImportProducts from './pages/admin/BulkImportProducts';
@@ -364,7 +364,7 @@ function App() {
                                     <Route path="/store/:id" element={<StoreProducts />} />
                                     <Route path="/product/:id" element={<ProductDetails />} />
                                     <Route path="/news" element={<News />} />
-                                    <Route path="/services" element={<Services />} />
+                                    <Route path="/services" element={<Services />} /> <Route path="/porter" element={<PrivateRoute><Porter /></PrivateRoute>} />
                                     <Route path="/login" element={<Navigate to="/" replace />} />
                                     <Route path="/signup" element={<Navigate to="/" replace />} />
                                     <Route path="/forgot-password" element={<ForgotPassword />} />

@@ -24,7 +24,7 @@ import newsRoutes from './routes/news.js';
 import adRoutes from './routes/ads.js';
 import categoryRoutes from './routes/categories.js';
 import serviceRoutes from './routes/services.js';
-import serviceRequestRoutes from './routes/serviceRequests.js';
+import serviceRequestRoutes from './routes/serviceRequests.js'; import porterRoutes from './routes/porter.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import gameRoutes from './routes/games.js';
 
@@ -122,6 +122,7 @@ app.use('/api/ads', adRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/service-requests', serviceRequestRoutes);
+app.use('/api/porter', porterRoutes);
 import adminRoutes from './routes/admin.js';
 
 app.use('/api/settings', settingsRoutes);
