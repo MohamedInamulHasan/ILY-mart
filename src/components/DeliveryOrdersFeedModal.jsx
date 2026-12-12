@@ -13,7 +13,6 @@ const DeliveryOrdersFeedModal = ({ isOpen, onClose, orders = [], porterRequests 
     const { logout, setUser } = useAuth();
     const [showLogoutModal, setShowLogoutModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const [filterType, setFilterType] = useState('All');
 
     useEffect(() => {
         if (!isOpen) {
@@ -138,38 +137,9 @@ const DeliveryOrdersFeedModal = ({ isOpen, onClose, orders = [], porterRequests 
                         )}
                     </div>
 
-                    {!isStore && porterRequests.length > 0 && (
-                        <div className="flex items-center gap-2 mb-4">
-                            {['All', 'Orders', 'Porter'].map((tab) => {
-                                const pendingPorter = porterRequests.filter(p => !p.status || p.status === 'Pending').length;
-                                const isActive = filterType === tab;
-                                return (
-                                    <button
-                                        key={tab}
-                                        type="button"
-                                        onClick={() => setFilterType(tab)}
-                                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                                            isActive
-                                                ? 'bg-[#2E5A2E] text-white shadow-xs'
-                                                : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'
-                                        }`}
-                                    >
-                                        <span>{t(tab)}</span>
-                                        {tab === 'Porter' && pendingPorter > 0 && (
-                                            <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-black">
-                                                {pendingPorter}
-                                            </span>
-                                        )}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    )}
-
                     <DeliveryOrdersListFeed
                         orders={orders}
                         porterRequests={porterRequests}
-                        filterType={filterType}
                         searchQuery={searchQuery}
                         onSelectOrder={onSelectOrder}
                         onSelectPorter={onSelectPorter}

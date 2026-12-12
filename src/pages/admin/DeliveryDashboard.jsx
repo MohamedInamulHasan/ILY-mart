@@ -76,7 +76,6 @@ const DeliveryDashboard = () => {
     const { mutateAsync: updateOrderStatus } = useUpdateOrderStatus();
     const { mutateAsync: updateServiceRequestStatus } = useUpdateServiceRequestStatus();
 
-    const [filterType, setFilterType] = useState('All'); // 'All' | 'Orders' | 'Porter'
     const [newPorterAlert, setNewPorterAlert] = useState(null);
     const [activeTab, setActiveTab] = useState(() => {
         return localStorage.getItem('delivery_dashboard_tab') || 'Out for Delivery';
@@ -454,7 +453,6 @@ const DeliveryDashboard = () => {
     };
 
     const displayActivePorterTrips = useMemo(() => {
-        if (filterType === 'Orders') return [];
         const isSearching = Boolean(searchQuery && searchQuery.trim());
         return porterRequests.filter(p => {
             if (!isSearching) {
@@ -474,9 +472,9 @@ const DeliveryDashboard = () => {
                 (p.status || '').toLowerCase().includes(cleanQ)
             );
         });
-    }, [porterRequests, filterType, searchQuery]);
+    }, [porterRequests, searchQuery]);
 
-    const displayData = filterType === 'Porter' ? [] : displayOrders;
+    const displayData = displayOrders;
     const hasActiveCards = displayData.length > 0 || displayActivePorterTrips.length > 0;
     const isLoading = loadingOrders && loadingPorter;
 
@@ -770,7 +768,7 @@ const DeliveryDashboard = () => {
                         </AnimatePresence>
 
                         {/* Zepto-style Search Bar like Order page */}
-                        <div className="relative mb-3">
+                        <div className="relative mb-4 sm:mb-5">
                             <input
                                 type="text"
                                 placeholder={t('Search ID, customer, item, status...')}
@@ -789,32 +787,6 @@ const DeliveryDashboard = () => {
                                     <X size={18} className="stroke-[2.5]" />
                                 </button>
                             )}
-                        </div>
-
-                        {/* Filter Tabs: All / Orders / Porter */}
-                        <div className="flex items-center gap-2 mb-4">
-                            {['All', 'Orders', 'Porter'].map((tab) => {
-                                const isActive = filterType === tab;
-                                return (
-                                    <button
-                                        key={tab}
-                                        type="button"
-                                        onClick={() => setFilterType(tab)}
-                                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                                            isActive
-                                                ? 'bg-[#2E5A2E] text-white shadow-xs'
-                                                : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'
-                                        }`}
-                                    >
-                                        <span>{t(tab)}</span>
-                                        {tab === 'Porter' && pendingPorterCount > 0 && (
-                                            <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-black">
-                                                {pendingPorterCount}
-                                            </span>
-                                        )}
-                                    </button>
-                                );
-                            })}
                         </div>
 
                         {/* Orders List */}
@@ -1088,7 +1060,6 @@ const DeliveryDashboard = () => {
                                 <DeliveryOrdersListFeed
                                     orders={orders}
                                     porterRequests={porterRequests}
-                                    filterType={filterType}
                                     searchQuery={searchQuery}
                                     paddingBottomClass="pb-12"
                                     onSelectOrder={(order) => {
