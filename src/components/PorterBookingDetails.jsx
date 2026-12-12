@@ -77,7 +77,7 @@ const PorterBookingDetails = ({ booking, charge, onBack, onCancelled }) => {
             }
         } catch (error) {
             console.error('Failed to cancel booking:', error);
-            alert(error?.response?.data?.message || t('Failed to cancel booking. Please try again.'));
+            alert(error?.message || error?.data?.message || error?.response?.data?.message || t('Failed to cancel booking. Please try again.'));
             setCancelConfirmation(false);
         } finally {
             setIsCancelling(false);

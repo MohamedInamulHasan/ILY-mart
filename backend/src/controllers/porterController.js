@@ -290,11 +290,21 @@ export const cancelMyPorterRequest = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Booking not found' });
         }
 
-        const isAdminUser = req.user?.role === 'admin' || (Array.isArray(req.user?.roles) && req.user.roles.includes('admin'));
+        const userRoles = Array.isArray(req.user?.role) ? req.user.role : [req.user?.role];
+        const isAdminUser = userRoles.includes('admin') || (Array.isArray(req.user?.roles) && req.user.roles.includes('admin'));
         const isOwnerUser = booking.user && req.user?._id && String(booking.user) === String(req.user._id);
-        const userPhone10 = String(req.user?.mobile || req.user?.phone || '').replace(/\D/g, '').slice(-10);
         const bookingPhone10 = String(booking.senderMobile || '').replace(/\D/g, '').slice(-10);
-        const isOwnerMobile = Boolean(userPhone10 && bookingPhone10 && userPhone10 === bookingPhone10);
+        const candidateUserPhones = [
+            req.user?.mobile,
+            req.user?.phone,
+            req.user?.address?.mobile,
+            req.user?.address?.phone,
+            req.user?.shippingAddress?.mobile,
+            ...(Array.isArray(req.user?.addresses) ? req.user.addresses.map(a => a?.mobile || a?.phone) : [])
+        ]
+            .map(p => String(p || '').replace(/\D/g, '').slice(-10))
+            .filter(Boolean);
+        const isOwnerMobile = Boolean(bookingPhone10 && candidateUserPhones.includes(bookingPhone10));
 
         if (!isAdminUser && !isOwnerUser && !isOwnerMobile) {
             return res.status(403).json({ success: false, message: 'Not authorized to cancel this booking' });
