@@ -69,6 +69,7 @@ const Porter = () => {
     const [selectedOption, setSelectedOption] = useState(null);
     const [pickupCoords, setPickupCoords] = useState(null);
     const [dropCoords, setDropCoords] = useState(null);
+    const [roadDistanceKm, setRoadDistanceKm] = useState(null);
 
     const [formData, setFormData] = useState({
         senderName: '',
@@ -125,6 +126,7 @@ const Porter = () => {
         setSelectedOption(option);
         setPickupCoords(null);
         setDropCoords(null);
+        setRoadDistanceKm(null);
         setFormError('');
         setFormData({
             senderName: defaults.name,
@@ -211,7 +213,7 @@ const Porter = () => {
             return;
         }
 
-        const distanceKm = calculateHaversineKm(pickupCoords, dropCoords);
+        const distanceKm = roadDistanceKm != null ? roadDistanceKm : calculateHaversineKm(pickupCoords, dropCoords);
 
         const payload = {
             serviceType: selectedOption.id,
@@ -330,12 +332,12 @@ const Porter = () => {
             <div className="h-[100dvh] w-full flex flex-col bg-[#E8EAEF] dark:bg-gray-900 overflow-hidden">
                 {/* Half Page Map */}
                 <PorterMap
-                    serviceTitle={selectedOption.title}
                     pickupCoords={pickupCoords}
                     dropCoords={dropCoords}
                     onMapClick={handleMapClick}
                     onRemovePin={handleRemovePin}
                     onPinDrag={handlePinDrag}
+                    onDistanceChange={setRoadDistanceKm}
                     onBack={() => {
                         setSelectedOption(null);
                         setFormError('');

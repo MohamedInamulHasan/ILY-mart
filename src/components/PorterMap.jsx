@@ -43,12 +43,12 @@ export const calculateHaversineKm = (a, b) => {
 };
 
 const PorterMap = ({
-    serviceTitle,
     pickupCoords,
     dropCoords,
     onMapClick,
     onRemovePin,
     onPinDrag,
+    onDistanceChange,
     onBack
 }) => {
     const { t } = useLanguage();
@@ -56,11 +56,15 @@ const PorterMap = ({
     const mapRef = useRef(null);
     const pickupMarkerRef = useRef(null);
     const dropMarkerRef = useRef(null);
+    const routeCasingRef = useRef(null);
     const routeLineRef = useRef(null);
     const onMapClickRef = useRef(onMapClick);
     const onRemovePinRef = useRef(onRemovePin);
     const onPinDragRef = useRef(onPinDrag);
+    const onDistanceChangeRef = useRef(onDistanceChange);
     const [tileFallbackUsed, setTileFallbackUsed] = useState(false);
+    const [roadKm, setRoadKm] = useState(null);
+    const [isRouting, setIsRouting] = useState(false);
 
     useEffect(() => {
         onMapClickRef.current = onMapClick;
@@ -73,6 +77,10 @@ const PorterMap = ({
     useEffect(() => {
         onPinDragRef.current = onPinDrag;
     }, [onPinDrag]);
+
+    useEffect(() => {
+        onDistanceChangeRef.current = onDistanceChange;
+    }, [onDistanceChange]);
 
     useEffect(() => {
         if (!containerRef.current || mapRef.current) return;
@@ -123,11 +131,24 @@ const PorterMap = ({
             mapRef.current = null;
             pickupMarkerRef.current = null;
             dropMarkerRef.current = null;
+            routeCasingRef.current = null;
             routeLineRef.current = null;
         };
     }, []);
 
-    // Sync pickup marker, drop marker, route line, and map viewport
+    // Clear route layers helper
+    const clearRouteLayers = (map) => {
+        if (routeCasingRef.current) {
+            map.removeLayer(routeCasingRef.current);
+            routeCasingRef.current = null;
+        }
+        if (routeLineRef.current) {
+            map.removeLayer(routeLineRef.current);
+            routeLineRef.current = null;
+        }
+    };
+
+    // Sync pickup/drop markers & fetch actual road route via OSRM
     useEffect(() => {
         const map = mapRef.current;
         if (!map) return;
@@ -180,37 +201,92 @@ const PorterMap = ({
             dropMarkerRef.current = null;
         }
 
-        if (routeLineRef.current) {
-            map.removeLayer(routeLineRef.current);
-            routeLineRef.current = null;
+        clearRouteLayers(map);
+
+        if (pickupCoords?.lat == null || dropCoords?.lat == null) {
+            setRoadKm(null);
+            setIsRouting(false);
+            onDistanceChangeRef.current?.(null);
+            return;
         }
 
-        if (pickupCoords?.lat != null && dropCoords?.lat != null) {
-            const pLatLng = [pickupCoords.lat, pickupCoords.lng];
-            const dLatLng = [dropCoords.lat, dropCoords.lng];
-            routeLineRef.current = L.polyline([pLatLng, dLatLng], {
-                color: '#111827',
-                weight: 3.5,
-                opacity: 0.75,
-                dashArray: '8, 8'
-            }).addTo(map);
+        const controller = new AbortController();
+        setIsRouting(true);
 
-            const bounds = L.latLngBounds([pLatLng, dLatLng]);
-            map.fitBounds(bounds, { padding: [55, 55], maxZoom: 16, animate: true });
-        }
+        const fetchRoadRoute = async () => {
+            try {
+                const url = `https://router.project-osrm.org/route/v1/driving/${pickupCoords.lng},${pickupCoords.lat};${dropCoords.lng},${dropCoords.lat}?overview=full&geometries=geojson`;
+                const res = await fetch(url, { signal: controller.signal });
+                const data = await res.json();
+
+                if (controller.signal.aborted || !mapRef.current) return;
+
+                const route = data?.routes?.[0];
+                const coords = route?.geometry?.coordinates;
+
+                if (route && Array.isArray(coords) && coords.length > 0) {
+                    const latLngPoints = coords.map(([lng, lat]) => [lat, lng]);
+                    const exactKm = Number((Number(route.distance) / 1000).toFixed(2));
+
+                    clearRouteLayers(mapRef.current);
+                    routeCasingRef.current = L.polyline(latLngPoints, {
+                        color: '#ffffff',
+                        weight: 7,
+                        opacity: 0.95,
+                        lineCap: 'round',
+                        lineJoin: 'round'
+                    }).addTo(mapRef.current);
+
+                    routeLineRef.current = L.polyline(latLngPoints, {
+                        color: '#2563EB',
+                        weight: 4.5,
+                        opacity: 0.95,
+                        lineCap: 'round',
+                        lineJoin: 'round'
+                    }).addTo(mapRef.current);
+
+                    setRoadKm(exactKm);
+                    onDistanceChangeRef.current?.(exactKm);
+                    mapRef.current.fitBounds(routeLineRef.current.getBounds(), {
+                        padding: [50, 50],
+                        maxZoom: 17,
+                        animate: true
+                    });
+                    return;
+                }
+            } catch (err) {
+                if (err?.name === 'AbortError') return;
+            } finally {
+                if (!controller.signal.aborted) {
+                    setIsRouting(false);
+                }
+            }
+
+            // Fallback distance only if road router failed (no straight line drawn)
+            if (!controller.signal.aborted && mapRef.current) {
+                const fallbackKm = calculateHaversineKm(pickupCoords, dropCoords);
+                setRoadKm(fallbackKm);
+                onDistanceChangeRef.current?.(fallbackKm);
+                const bounds = L.latLngBounds([
+                    [pickupCoords.lat, pickupCoords.lng],
+                    [dropCoords.lat, dropCoords.lng]
+                ]);
+                mapRef.current.fitBounds(bounds, { padding: [50, 50], maxZoom: 16, animate: true });
+            }
+        };
+
+        fetchRoadRoute();
+
+        return () => {
+            controller.abort();
+        };
     }, [pickupCoords, dropCoords, t]);
-
-    const statusText = !pickupCoords
-        ? t('Tap map to pin Pickup')
-        : !dropCoords
-            ? t('Tap map to pin Drop (click pin to remove)')
-            : t('Pickup & Drop pinned (click pin to remove)');
 
     return (
         <div className="relative w-full h-[44dvh] min-h-[250px] shrink-0 bg-gray-100 dark:bg-gray-800 overflow-hidden select-none">
             <div ref={containerRef} className="w-full h-full z-0" />
 
-            {/* Top Floating Header Overlay - Clean Back Button + Service Name Only */}
+            {/* Top Floating Header Overlay - Back Button + KM Distance Pill Only */}
             <div className="absolute top-3 left-3 right-3 z-[400] flex items-center gap-2 pointer-events-none">
                 <button
                     type="button"
@@ -220,26 +296,13 @@ const PorterMap = ({
                 >
                     <ArrowLeft size={18} />
                 </button>
-                <div className="px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-gray-900/95 shadow-md border border-gray-200/80 dark:border-gray-700">
-                    <span className="text-xs font-bold text-gray-900 dark:text-white">{t(serviceTitle)}</span>
-                </div>
-            </div>
-
-            {/* Plain Text Pickup & Drop Instruction Pill */}
-            <div className="absolute bottom-7 left-3 right-3 z-[400] flex justify-center pointer-events-none">
-                <div className="px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-gray-900/95 shadow-md border border-gray-200/80 dark:border-gray-700 flex items-center gap-3 text-[11px] font-semibold text-gray-800 dark:text-gray-200">
-                    <span className="flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                        {t('Pickup')}
-                    </span>
-                    <span className="text-gray-300 dark:text-gray-600">•</span>
-                    <span className="flex items-center gap-1">
-                        <span className="w-2 h-2 rounded-full bg-red-600" />
-                        {t('Drop')}
-                    </span>
-                    <span className="text-gray-300 dark:text-gray-600">|</span>
-                    <span className="text-gray-600 dark:text-gray-300 truncate">{statusText}</span>
-                </div>
+                {(isRouting || roadKm !== null) && (
+                    <div className="px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-gray-900/95 shadow-md border border-gray-200/80 dark:border-gray-700">
+                        <span className="text-xs font-extrabold text-gray-900 dark:text-white">
+                            {isRouting && roadKm === null ? t('Calculating...') : `${roadKm} km`}
+                        </span>
+                    </div>
+                )}
             </div>
         </div>
     );
