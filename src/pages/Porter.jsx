@@ -10,7 +10,8 @@ import {
     Package,
     Truck,
     CheckCircle,
-    RotateCcw
+    RotateCcw,
+    AlertCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -165,6 +166,7 @@ const Porter = () => {
 
     const [fieldErrors, setFieldErrors] = useState({});
     const [pinAlert, setPinAlert] = useState(null); // null | 'pickup' | 'drop'
+    const [rideWarningOption, setRideWarningOption] = useState(null);
     const [formError, setFormError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submittedBooking, setSubmittedBooking] = useState(null);
@@ -221,6 +223,11 @@ const Porter = () => {
     }, [myRequests, active10DigitMobile, user?._id]);
 
     useEffect(() => {
+        if (rideWarningOption) {
+            return registerModalBackHandler(() => {
+                setRideWarningOption(null);
+            });
+        }
         if (pinAlert) {
             return registerModalBackHandler(() => {
                 setPinAlert(null);
@@ -252,9 +259,9 @@ const Porter = () => {
                 setFormError('');
             });
         }
-    }, [selectedOption, isCheckoutStep, submittedBooking, pinAlert, selectedBookingDetails]);
+    }, [selectedOption, isCheckoutStep, submittedBooking, pinAlert, selectedBookingDetails, rideWarningOption]);
 
-    const handleSelectOption = (option) => {
+    const openPorterOption = (option) => {
         const defaults = parseSavedUserDefaults(user);
         setSelectedOption(option);
         setIsCheckoutStep(false);
@@ -273,6 +280,14 @@ const Porter = () => {
             dropAddress: '',
             notes: ''
         });
+    };
+
+    const handleSelectOption = (option) => {
+        if (option?.id === 'book_ride') {
+            setRideWarningOption(option);
+            return;
+        }
+        openPorterOption(option);
     };
 
     // Pin rule:
@@ -1152,6 +1167,55 @@ const Porter = () => {
                             </div>
                         </motion.div>
                     </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* Book a Ride Eligibility Notice Popup */}
+            <AnimatePresence>
+                {rideWarningOption && (
+                    <div
+                        className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]"
+                        onClick={() => setRideWarningOption(null)}
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.92, y: 10 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.92, y: 10 }}
+                            transition={{ duration: 0.18 }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-white dark:bg-gray-800 rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl border border-gray-100 dark:border-gray-700"
+                        >
+                            <div className="w-14 h-14 rounded-full bg-amber-50 dark:bg-amber-900/30 flex items-center justify-center mx-auto mb-3.5">
+                                <AlertCircle size={30} className="text-amber-500" />
+                            </div>
+                            <h3 className="text-base font-bold text-gray-900 dark:text-white mb-1.5">
+                                {t('Ride Notice')}
+                            </h3>
+                            <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
+                                {t('This ride service is not available for girls. Only boys/men passengers can book a ride.')}
+                            </p>
+                            <div className="flex flex-col gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const opt = rideWarningOption;
+                                        setRideWarningOption(null);
+                                        openPorterOption(opt);
+                                    }}
+                                    className="w-full py-3 bg-black text-white font-bold rounded-full text-sm active:scale-95 transition-transform cursor-pointer"
+                                >
+                                    {t('Continue')}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setRideWarningOption(null)}
+                                    className="w-full py-2.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold rounded-full text-sm active:scale-95 transition-transform cursor-pointer"
+                                >
+                                    {t('Cancel')}
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
                 )}
             </AnimatePresence>
         </div>
