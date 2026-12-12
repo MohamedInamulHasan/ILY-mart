@@ -5,11 +5,14 @@ import {
     CheckCircle2,
     Loader2,
     Clock,
-    ExternalLink
+    ExternalLink,
+    MapPin,
+    Phone
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { apiService } from '../utils/api';
+import { formatOrderBannerTime } from '../utils/dateUtils';
 import { safeNavigateBack, registerModalBackHandler } from '../utils/useBackButton';
 import { openExternalLink } from '../utils/linkHelper';
 import PorterMap, { calculateHaversineKm } from '../components/PorterMap';
@@ -45,6 +48,13 @@ const PORTER_OPTIONS = [
     }
 ];
 
+export const calculatePorterCharge = (distanceKm) => {
+    const km = Number(distanceKm) || 0;
+    const billedKm = Number((km * 2).toFixed(2));
+    const deliveryCharge = Math.max(20, Math.round(billedKm * 7));
+    return { oneWayKm: Number(km.toFixed(2)), billedKm, deliveryCharge };
+};
+
 const parseSavedUserDefaults = (user) => {
     let savedFallback = null;
     try {
@@ -61,12 +71,39 @@ const parseSavedUserDefaults = (user) => {
     return { name: cleanName, mobile: cleanMobile };
 };
 
+const CashOnDeliveryIcon = () => (
+    <div className="shrink-0 flex items-center justify-center mr-1">
+        <svg viewBox="0 0 42 32" className="w-10 h-8" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g transform="rotate(14 21 16)">
+                <rect x="6" y="3" width="28" height="15" rx="3" fill="#00B329" stroke="#000000" strokeWidth="1.6" />
+                <circle cx="20" cy="10.5" r="2.8" stroke="#000000" strokeWidth="1.1" fill="none" />
+                <circle cx="10.5" cy="10.5" r="1" fill="#000000" />
+                <circle cx="29.5" cy="10.5" r="1" fill="#000000" />
+            </g>
+            <g transform="rotate(7 21 16)">
+                <rect x="5" y="6" width="29" height="16" rx="3" fill="#00B329" stroke="#000000" strokeWidth="1.6" />
+                <circle cx="19.5" cy="14" r="3" stroke="#000000" strokeWidth="1.1" fill="none" />
+                <circle cx="9.5" cy="14" r="1.1" fill="#000000" />
+                <circle cx="29.5" cy="14" r="1.1" fill="#000000" />
+            </g>
+            <g>
+                <rect x="5" y="10" width="31" height="17.5" rx="3.2" fill="#00B329" stroke="#000000" strokeWidth="1.8" />
+                <circle cx="20.5" cy="18.7" r="3.5" stroke="#000000" strokeWidth="1.2" fill="none" />
+                <circle cx="10" cy="18.7" r="1.2" fill="#000000" />
+                <circle cx="31" cy="18.7" r="1.2" fill="#000000" />
+                <rect x="7.5" y="12" width="26" height="13.5" rx="2" stroke="#000000" strokeWidth="0.8" strokeDasharray="1.5 1.5" fill="none" opacity="0.85" />
+            </g>
+        </svg>
+    </div>
+);
+
 const Porter = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
     const { t } = useLanguage();
 
     const [selectedOption, setSelectedOption] = useState(null);
+    const [isCheckoutStep, setIsCheckoutStep] = useState(false);
     const [pickupCoords, setPickupCoords] = useState(null);
     const [dropCoords, setDropCoords] = useState(null);
     const [roadDistanceKm, setRoadDistanceKm] = useState(null);
@@ -110,7 +147,14 @@ const Porter = () => {
         if (submittedBooking) {
             return registerModalBackHandler(() => {
                 setSubmittedBooking(null);
+                setIsCheckoutStep(false);
                 setSelectedOption(null);
+            });
+        }
+        if (isCheckoutStep) {
+            return registerModalBackHandler(() => {
+                setIsCheckoutStep(false);
+                setFormError('');
             });
         }
         if (selectedOption) {
@@ -119,11 +163,12 @@ const Porter = () => {
                 setFormError('');
             });
         }
-    }, [selectedOption, submittedBooking]);
+    }, [selectedOption, isCheckoutStep, submittedBooking]);
 
     const handleSelectOption = (option) => {
         const defaults = parseSavedUserDefaults(user);
         setSelectedOption(option);
+        setIsCheckoutStep(false);
         setPickupCoords(null);
         setDropCoords(null);
         setRoadDistanceKm(null);
@@ -142,7 +187,7 @@ const Porter = () => {
     // Pin rule:
     // - If Pickup is not set yet, add Pickup pin.
     // - Only after Pickup is picked, clicking on the map selects Drop pin.
-    // - Does NOT overwrite or alter user-entered addresses.
+    // - Does NOT alter user-entered addresses.
     const handleMapClick = useCallback((lat, lng) => {
         const coords = {
             lat: Number(lat.toFixed(6)),
@@ -176,10 +221,21 @@ const Porter = () => {
     }, []);
 
     const isRideMode = selectedOption?.id === 'book_ride';
+    const effectiveDistanceKm = roadDistanceKm != null ? roadDistanceKm : calculateHaversineKm(pickupCoords, dropCoords);
+    const { oneWayKm, billedKm, deliveryCharge } = calculatePorterCharge(effectiveDistanceKm);
 
-    const handleSubmitBooking = async (e) => {
+    const handleNextToCheckout = (e) => {
         e.preventDefault();
         setFormError('');
+
+        if (!pickupCoords) {
+            setFormError(t('Please pin Pickup location on the map'));
+            return;
+        }
+        if (!dropCoords) {
+            setFormError(t('Please pin Drop location on the map'));
+            return;
+        }
 
         const cleanSenderMobile = formData.senderMobile.replace(/\D/g, '').slice(-10);
         const cleanReceiverMobile = formData.receiverMobile.replace(/\D/g, '').slice(-10);
@@ -213,7 +269,13 @@ const Porter = () => {
             return;
         }
 
-        const distanceKm = roadDistanceKm != null ? roadDistanceKm : calculateHaversineKm(pickupCoords, dropCoords);
+        setIsCheckoutStep(true);
+    };
+
+    const handleConfirmBooking = async () => {
+        setFormError('');
+        const cleanSenderMobile = formData.senderMobile.replace(/\D/g, '').slice(-10);
+        const cleanReceiverMobile = formData.receiverMobile.replace(/\D/g, '').slice(-10);
 
         const payload = {
             serviceType: selectedOption.id,
@@ -225,7 +287,9 @@ const Porter = () => {
             receiverMobile: isRideMode ? '' : cleanReceiverMobile,
             dropAddress: formData.dropAddress.trim(),
             dropCoordinates: dropCoords,
-            distanceKm,
+            distanceKm: oneWayKm,
+            billedDistanceKm: billedKm,
+            deliveryCharge,
             notes: formData.notes.trim()
         };
 
@@ -240,6 +304,7 @@ const Porter = () => {
                 createdAt: new Date().toISOString()
             };
             setSubmittedBooking(bookingData);
+            setIsCheckoutStep(false);
             fetchMyPorterHistory();
         } catch (err) {
             const msg = err?.response?.data?.message || t('Failed to submit Porter booking. Please try again.');
@@ -251,14 +316,17 @@ const Porter = () => {
 
     const handleSendWhatsApp = (booking) => {
         if (!booking) return;
+        const isRide = booking.serviceType === 'book_ride';
         const lines = [
             `*ILY mart Porter - ${booking.serviceLabel || selectedOption?.title}*`,
             `Name: ${booking.senderName} (${booking.senderMobile})`,
-            `Pickup: ${booking.pickupAddress}`,
+            `Pickup Address: ${booking.pickupAddress}`,
             booking.pickupCoordinates?.lat != null ? `Pickup Pin: https://www.google.com/maps?q=${booking.pickupCoordinates.lat},${booking.pickupCoordinates.lng}` : null,
-            booking.serviceType !== 'book_ride' ? `Receiver: ${booking.receiverName} (${booking.receiverMobile})` : null,
-            `Drop: ${booking.dropAddress}`,
+            !isRide ? `Receiver Name: ${booking.receiverName} (${booking.receiverMobile})` : null,
+            `${isRide ? 'Drop' : 'Receiver'} Address: ${booking.dropAddress}`,
             booking.dropCoordinates?.lat != null ? `Drop Pin: https://www.google.com/maps?q=${booking.dropCoordinates.lat},${booking.dropCoordinates.lng}` : null,
+            booking.distanceKm != null ? `Distance: ${booking.distanceKm} km` : null,
+            `Delivery Charge: ₹${booking.deliveryCharge ?? deliveryCharge} (Cash on Delivery)`,
             booking.notes ? `Note: ${booking.notes}` : null
         ].filter(Boolean).join('\n');
 
@@ -266,9 +334,10 @@ const Porter = () => {
         openExternalLink(url);
     };
 
-    // Confirmation Screen
+    // 1. Booking Confirmed Summary
     if (submittedBooking) {
         const shortId = String(submittedBooking._id || submittedBooking.id || '000000').slice(-6).toUpperCase();
+        const isRide = submittedBooking.serviceType === 'book_ride';
         return (
             <div className="min-h-screen bg-[#E8EAEF] dark:bg-gray-900 flex flex-col items-center justify-center p-4">
                 <div className="w-full max-w-md bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-xl border border-gray-100 dark:border-gray-700 text-center space-y-4">
@@ -283,9 +352,13 @@ const Porter = () => {
                     </div>
 
                     <div className="bg-gray-50 dark:bg-gray-750 rounded-2xl p-4 text-left space-y-2.5 text-xs border border-gray-100 dark:border-gray-700">
+                        <div className="flex items-center justify-between pb-2 border-b border-gray-200/70 dark:border-gray-700">
+                            <span className="font-bold text-gray-500 uppercase">{t('Delivery Charge')}</span>
+                            <span className="text-base font-black text-gray-900 dark:text-white">₹{submittedBooking.deliveryCharge ?? deliveryCharge}</span>
+                        </div>
                         <div>
                             <span className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-[10px]">
-                                {submittedBooking.serviceType === 'book_ride' ? t('Pickup') : t('Sender / Pickup')}
+                                {isRide ? t('Pickup') : t('Sender / Pickup')}
                             </span>
                             <p className="font-bold text-gray-900 dark:text-white mt-0.5">{submittedBooking.senderName} ({submittedBooking.senderMobile})</p>
                             <p className="text-gray-600 dark:text-gray-300">{submittedBooking.pickupAddress}</p>
@@ -293,9 +366,9 @@ const Porter = () => {
 
                         <div className="border-t border-gray-200/70 dark:border-gray-700 pt-2">
                             <span className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-[10px]">
-                                {submittedBooking.serviceType === 'book_ride' ? t('Drop') : t('Receiver / Drop')}
+                                {isRide ? t('Drop') : t('Receiver / Drop')}
                             </span>
-                            {submittedBooking.serviceType !== 'book_ride' && (
+                            {!isRide && (
                                 <p className="font-bold text-gray-900 dark:text-white mt-0.5">{submittedBooking.receiverName} ({submittedBooking.receiverMobile})</p>
                             )}
                             <p className="text-gray-600 dark:text-gray-300">{submittedBooking.dropAddress}</p>
@@ -314,6 +387,7 @@ const Porter = () => {
                             type="button"
                             onClick={() => {
                                 setSubmittedBooking(null);
+                                setIsCheckoutStep(false);
                                 setSelectedOption(null);
                             }}
                             className="w-full py-3.5 rounded-full bg-black text-white font-bold text-sm shadow-sm hover:bg-gray-900 active:scale-[0.98] transition-all"
@@ -326,7 +400,208 @@ const Porter = () => {
         );
     }
 
-    // Half Page Map + Half Page Form (My Address Page Design)
+    // 2. Porter Checkout Page (Delivery Panel Card Details -> Cash on Delivery -> Payment Summary & Confirm)
+    if (selectedOption && isCheckoutStep) {
+        const pickupPinUrl = pickupCoords ? `https://www.google.com/maps?q=${pickupCoords.lat},${pickupCoords.lng}` : '';
+        const dropPinUrl = dropCoords ? `https://www.google.com/maps?q=${dropCoords.lat},${dropCoords.lng}` : '';
+
+        return (
+            <div className="min-h-screen bg-[#E8EAEF] dark:bg-gray-900 pb-20 transition-colors duration-200">
+                {/* Checkout-style Header */}
+                <div className="fixed top-0 left-0 right-0 z-[100] w-full bg-[#CBF9B2] dark:bg-[#CBF9B2] rounded-b-[2.5rem] px-4 pt-3.5 pb-3.5 shadow-sm overflow-hidden">
+                    <div className="relative z-10 w-full px-2 flex items-center justify-center min-h-[38px]">
+                        <div className="absolute left-1 top-1/2 -translate-y-1/2">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsCheckoutStep(false);
+                                    setFormError('');
+                                }}
+                                className="w-[38px] h-[38px] flex items-center justify-center bg-white rounded-full text-gray-900 transition-transform active:scale-95 shadow-sm border border-gray-100/50"
+                            >
+                                <ArrowLeft size={19} />
+                            </button>
+                        </div>
+                        <div className="flex flex-col text-center">
+                            <h1 className="text-[15px] font-bold text-gray-900 tracking-tight leading-tight">{t('Checkout')}</h1>
+                            <p className="text-[10px] font-semibold text-gray-700 mt-0.5">{t(selectedOption.title)}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="pt-[88px] max-w-xl mx-auto px-3.5 sm:px-4 space-y-4">
+                    {formError && (
+                        <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-100 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300">
+                            {formError}
+                        </div>
+                    )}
+
+                    {/* First Card: Delivery Panel Order Card Style */}
+                    <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 overflow-hidden shadow-xs">
+                        {/* Top Header Row: Service Method Left & Distance Right */}
+                        <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between text-gray-500 dark:text-gray-400">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                                <Clock size={16} className="text-gray-500 dark:text-gray-400 shrink-0" />
+                                <span className="text-sm sm:text-[15px] font-bold text-gray-600 dark:text-gray-300 truncate">
+                                    {t(selectedOption.title)}
+                                </span>
+                            </div>
+                            <span className="text-sm sm:text-[15px] font-bold text-gray-500 dark:text-gray-400 font-mono shrink-0">
+                                {oneWayKm} km
+                            </span>
+                        </div>
+
+                        <div className="mx-4 h-px bg-gray-200 dark:bg-gray-700" />
+
+                        <div className="pt-3 pb-4 px-4">
+                            {/* Center Thick Delivery Charge */}
+                            <div className="text-center py-1.5 mb-2 border-b border-gray-100 dark:border-gray-700/60">
+                                <span className="text-[11px] sm:text-xs font-black uppercase tracking-widest text-black dark:text-white block mb-0.5">
+                                    {t('Delivery Charge')}
+                                </span>
+                                <div className="text-4xl sm:text-5xl font-black text-black dark:text-white tracking-tight font-sans">
+                                    ₹{deliveryCharge}
+                                </div>
+                            </div>
+
+                            {/* Route Timeline: Green dot -> grey vertical line -> Red dot */}
+                            <div className="flex gap-3 text-left mt-3.5">
+                                <div className="flex flex-col items-center pt-1.5 shrink-0">
+                                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
+                                    <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1.5 min-h-[48px]" />
+                                    <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
+                                </div>
+
+                                <div className="flex-1 min-w-0 flex flex-col justify-between space-y-4">
+                                    {/* Top: Sender / Pickup Details */}
+                                    <div className="space-y-0.5">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                            {isRideMode ? t('Pickup') : t('Sender Details')}
+                                        </p>
+                                        <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white leading-tight">
+                                            {formData.senderName}
+                                        </h3>
+                                        <p className="text-xs font-semibold text-gray-600 dark:text-gray-300 flex items-center gap-1">
+                                            <Phone size={12} className="text-gray-400 shrink-0" />
+                                            <span>{formData.senderMobile}</span>
+                                        </p>
+                                        <p className="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 font-medium leading-snug pt-0.5">
+                                            {formData.pickupAddress}
+                                        </p>
+                                        {pickupPinUrl && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openExternalLink(pickupPinUrl)}
+                                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2E5A2E] dark:text-[#CBF9B2] pt-0.5 hover:underline"
+                                            >
+                                                <MapPin size={11} />
+                                                <span>{t('Pickup Pin')}</span>
+                                                <ExternalLink size={10} />
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    {/* Bottom: Receiver / Drop Details */}
+                                    <div className="space-y-0.5">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                            {isRideMode ? t('Drop') : t('Receiver Details')}
+                                        </p>
+                                        {!isRideMode && (
+                                            <>
+                                                <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white leading-tight">
+                                                    {formData.receiverName}
+                                                </h3>
+                                                <p className="text-xs font-semibold text-gray-600 dark:text-gray-300 flex items-center gap-1">
+                                                    <Phone size={12} className="text-gray-400 shrink-0" />
+                                                    <span>{formData.receiverMobile}</span>
+                                                </p>
+                                            </>
+                                        )}
+                                        <p className="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 font-medium leading-snug pt-0.5">
+                                            {formData.dropAddress}
+                                        </p>
+                                        {dropPinUrl && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openExternalLink(dropPinUrl)}
+                                                className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 dark:text-red-400 pt-0.5 hover:underline"
+                                            >
+                                                <MapPin size={11} />
+                                                <span>{t('Drop Pin')}</span>
+                                                <ExternalLink size={10} />
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Second Card: Cash on Delivery (Checkout.jsx Style) */}
+                    <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-5 border border-gray-100 dark:border-gray-700 space-y-3">
+                        <h3 className="text-[16px] font-bold text-gray-900 dark:text-white">{t('Payment Method')}</h3>
+                        <div className="flex items-center gap-3.5 pt-1">
+                            <CashOnDeliveryIcon />
+                            <div className="flex-1">
+                                <span className="block font-bold text-[15px] leading-tight text-gray-900 dark:text-white">
+                                    {t('Cash on Delivery')}
+                                </span>
+                                <span className="block text-[12px] font-medium mt-0.5 text-gray-500 dark:text-gray-400">
+                                    {t('Pay when pickup or delivery arrives')}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Third Card: Payment Summary (Kms, Delivery Charge, Total & Confirm Button) */}
+                    <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-5 border border-gray-100 dark:border-gray-700">
+                        <div className="flex justify-between items-center mb-3.5">
+                            <h2 className="text-[17px] font-bold text-gray-900 dark:text-white">{t('Payment Summary')}</h2>
+                            <span className="text-[12px] font-semibold text-gray-400">{t(selectedOption.title)}</span>
+                        </div>
+
+                        <div className="space-y-2.5 mb-5">
+                            <div className="flex justify-between items-center">
+                                <span className="text-[14px] text-gray-500 font-medium">{t('Distance')}</span>
+                                <span className="text-[15px] font-bold text-gray-900 dark:text-white">{oneWayKm} km</span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                                <span className="text-[14px] text-gray-500 font-medium">
+                                    {t('Round Trip')} (×2)
+                                </span>
+                                <span className="text-[14px] font-semibold text-gray-700 dark:text-gray-300">
+                                    {billedKm} km × ₹7
+                                </span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                                <span className="text-[14px] text-gray-500 font-medium">{t('Delivery Charge')}</span>
+                                <span className="text-[15px] font-extrabold text-gray-900 dark:text-white">₹{deliveryCharge}</span>
+                            </div>
+                            <div className="pt-2 border-t border-gray-100 dark:border-gray-700 flex justify-between items-center">
+                                <span className="text-[15px] text-gray-700 dark:text-gray-200 font-semibold">{t('Total')}</span>
+                                <span className="text-[18px] font-extrabold text-gray-900 dark:text-white">₹{deliveryCharge}</span>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={handleConfirmBooking}
+                            disabled={isSubmitting}
+                            className="w-full bg-black text-white rounded-full py-3.5 flex items-center justify-center font-bold text-sm active:scale-[0.98] transition-transform disabled:opacity-50"
+                        >
+                            {isSubmitting ? (
+                                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                                t('Confirm')
+                            )}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    // 3. Half Page Map + Half Page Form (My Address Page Design) with Next Button
     if (selectedOption) {
         return (
             <div className="h-[100dvh] w-full flex flex-col bg-[#E8EAEF] dark:bg-gray-900 overflow-hidden">
@@ -349,14 +624,14 @@ const Porter = () => {
                     <div className="max-w-xl mx-auto">
                         <div className="w-10 h-1 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-3.5" />
 
-                        <form onSubmit={handleSubmitBooking} className="space-y-3.5 sm:space-y-4">
+                        <form onSubmit={handleNextToCheckout} noValidate className="space-y-3.5 sm:space-y-4">
                             {formError && (
                                 <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-100 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300">
                                     {formError}
                                 </div>
                             )}
 
-                            {/* Sender / Rider Card (Matches EditAddress white rounded-2xl card) */}
+                            {/* Sender / Rider Card */}
                             <div className="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 space-y-4">
                                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">
                                     {isRideMode ? t('Book a Ride') : t('Sender Details')}
@@ -364,15 +639,17 @@ const Porter = () => {
 
                                 <div>
                                     <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                                        {isRideMode ? t('Name') : t('Name')}
+                                        {t('Name')}
                                     </label>
                                     <input
                                         type="text"
                                         value={formData.senderName}
-                                        onChange={(e) => setFormData({ ...formData, senderName: e.target.value })}
+                                        onChange={(e) => {
+                                            setFormData({ ...formData, senderName: e.target.value });
+                                            if (formError) setFormError('');
+                                        }}
                                         placeholder={t('Enter full name')}
                                         className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm shadow-none"
-                                        required
                                     />
                                 </div>
 
@@ -385,10 +662,12 @@ const Porter = () => {
                                         inputMode="numeric"
                                         maxLength={10}
                                         value={formData.senderMobile}
-                                        onChange={(e) => setFormData({ ...formData, senderMobile: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                                        onChange={(e) => {
+                                            setFormData({ ...formData, senderMobile: e.target.value.replace(/\D/g, '').slice(0, 10) });
+                                            if (formError) setFormError('');
+                                        }}
                                         placeholder={t('Enter 10-digit mobile number')}
                                         className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm shadow-none"
-                                        required
                                     />
                                 </div>
 
@@ -399,10 +678,12 @@ const Porter = () => {
                                     <textarea
                                         rows={2}
                                         value={formData.pickupAddress}
-                                        onChange={(e) => setFormData({ ...formData, pickupAddress: e.target.value })}
+                                        onChange={(e) => {
+                                            setFormData({ ...formData, pickupAddress: e.target.value });
+                                            if (formError) setFormError('');
+                                        }}
                                         placeholder={t('House no, Flat, Street name, Landmark')}
                                         className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm resize-none shadow-none"
-                                        required
                                     />
                                 </div>
 
@@ -414,10 +695,12 @@ const Porter = () => {
                                         <textarea
                                             rows={2}
                                             value={formData.dropAddress}
-                                            onChange={(e) => setFormData({ ...formData, dropAddress: e.target.value })}
+                                            onChange={(e) => {
+                                                setFormData({ ...formData, dropAddress: e.target.value });
+                                                if (formError) setFormError('');
+                                            }}
                                             placeholder={t('Enter drop location address')}
                                             className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm resize-none shadow-none"
-                                            required
                                         />
                                     </div>
                                 )}
@@ -437,10 +720,12 @@ const Porter = () => {
                                         <input
                                             type="text"
                                             value={formData.receiverName}
-                                            onChange={(e) => setFormData({ ...formData, receiverName: e.target.value })}
+                                            onChange={(e) => {
+                                                setFormData({ ...formData, receiverName: e.target.value });
+                                                if (formError) setFormError('');
+                                            }}
                                             placeholder={t('Enter receiver name')}
                                             className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm shadow-none"
-                                            required
                                         />
                                     </div>
 
@@ -453,10 +738,12 @@ const Porter = () => {
                                             inputMode="numeric"
                                             maxLength={10}
                                             value={formData.receiverMobile}
-                                            onChange={(e) => setFormData({ ...formData, receiverMobile: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+                                            onChange={(e) => {
+                                                setFormData({ ...formData, receiverMobile: e.target.value.replace(/\D/g, '').slice(0, 10) });
+                                                if (formError) setFormError('');
+                                            }}
                                             placeholder={t('Enter 10-digit receiver mobile')}
                                             className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm shadow-none"
-                                            required
                                         />
                                     </div>
 
@@ -467,30 +754,24 @@ const Porter = () => {
                                         <textarea
                                             rows={2}
                                             value={formData.dropAddress}
-                                            onChange={(e) => setFormData({ ...formData, dropAddress: e.target.value })}
+                                            onChange={(e) => {
+                                                setFormData({ ...formData, dropAddress: e.target.value });
+                                                if (formError) setFormError('');
+                                            }}
                                             placeholder={t('House no, Flat, Street name, Landmark')}
                                             className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm resize-none shadow-none"
-                                            required
                                         />
                                     </div>
                                 </div>
                             )}
 
-                            {/* Confirm Button Matching My Address Design */}
+                            {/* Next Button */}
                             <div className="pt-1">
                                 <button
                                     type="submit"
-                                    disabled={isSubmitting}
-                                    className="w-full bg-black text-white py-3.5 sm:py-4 rounded-full font-bold text-sm sm:text-base active:scale-[0.98] transition-all shadow-sm hover:bg-gray-900 disabled:opacity-60 flex items-center justify-center gap-2"
+                                    className="w-full bg-black text-white py-3.5 sm:py-4 rounded-full font-bold text-sm sm:text-base active:scale-[0.98] transition-all shadow-sm hover:bg-gray-900"
                                 >
-                                    {isSubmitting ? (
-                                        <>
-                                            <Loader2 size={18} className="animate-spin" />
-                                            <span>{t('Submitting...')}</span>
-                                        </>
-                                    ) : (
-                                        <span>{t('Confirm')} {t(selectedOption.title)}</span>
-                                    )}
+                                    {t('Next')}
                                 </button>
                             </div>
                         </form>
@@ -500,7 +781,7 @@ const Porter = () => {
         );
     }
 
-    // 4 Image Cards View (2 per row) - No Fast/Same Day/Instant/Express Tags
+    // 4. Four Image Cards View (2 per row) + Delivery Panel Style Recent Bookings
     return (
         <div className="min-h-screen bg-[#E8EAEF] dark:bg-gray-900 pb-16 transition-colors duration-200">
             <div className="fixed top-0 left-0 right-0 z-[100] w-full bg-[#CBF9B2] dark:bg-[#CBF9B2] rounded-b-[2.5rem] px-4 pt-3.5 pb-3.5 shadow-sm overflow-hidden">
@@ -556,11 +837,11 @@ const Porter = () => {
                     </div>
                 </div>
 
-                {/* Recent Porter Requests */}
+                {/* Recent Porter Requests (Delivery Panel Order Card Style) */}
                 {(loadingHistory || myRequests.length > 0) && (
                     <div>
                         <h2 className="text-sm font-extrabold text-gray-800 dark:text-gray-200 mb-2.5 px-0.5 flex items-center gap-1.5">
-                            <Clock size={14} className="text-[#2E5A2E] dark:text-[#CBF9B2]" />
+                            <Clock size={14} className="text-gray-700 dark:text-gray-300" />
                             {t('My Recent Bookings')}
                         </h2>
                         {loadingHistory ? (
@@ -568,59 +849,93 @@ const Porter = () => {
                                 <Loader2 size={20} className="animate-spin text-[#2E5A2E]" />
                             </div>
                         ) : (
-                            <div className="space-y-2.5">
+                            <div className="space-y-3">
                                 {myRequests.map((reqItem) => {
                                     const isRide = reqItem.serviceType === 'book_ride';
+                                    const shortId = String(reqItem._id || '000000').slice(-6).toUpperCase();
+                                    const charge = reqItem.deliveryCharge ?? calculatePorterCharge(reqItem.distanceKm).deliveryCharge;
                                     return (
                                         <div
                                             key={reqItem._id}
-                                            className="bg-white dark:bg-gray-800 rounded-2xl p-3.5 border border-gray-100 dark:border-gray-700 shadow-xs space-y-2"
+                                            className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 overflow-hidden shadow-xs"
                                         >
-                                            <div className="flex items-center justify-between gap-2">
-                                                <span className="text-xs font-extrabold text-gray-900 dark:text-white">
-                                                    {t(reqItem.serviceLabel)}
-                                                </span>
-                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                                    reqItem.status === 'Completed'
-                                                        ? 'bg-emerald-100 text-emerald-700'
-                                                        : reqItem.status === 'Cancelled'
-                                                            ? 'bg-red-100 text-red-700'
-                                                            : 'bg-amber-100 text-amber-800'
-                                                }`}>
-                                                    {t(reqItem.status || 'Pending')}
-                                                </span>
+                                            {/* Header row */}
+                                            <div className="px-4 pt-3 pb-2 flex items-center justify-between text-gray-500 dark:text-gray-400">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    <Clock size={15} className="shrink-0" />
+                                                    <span className="text-xs sm:text-sm font-bold truncate">
+                                                        {formatOrderBannerTime(reqItem.createdAt) || t(reqItem.serviceLabel)}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    <span className="text-xs font-bold font-mono">#{shortId}</span>
+                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                                        reqItem.status === 'Completed'
+                                                            ? 'bg-emerald-100 text-emerald-700'
+                                                            : reqItem.status === 'Cancelled'
+                                                                ? 'bg-red-100 text-red-700'
+                                                                : 'bg-amber-100 text-amber-800'
+                                                    }`}>
+                                                        {t(reqItem.status || 'Pending')}
+                                                    </span>
+                                                </div>
                                             </div>
-                                            <div className="text-xs text-gray-600 dark:text-gray-300 space-y-1">
-                                                <p className="truncate"><span className="font-bold text-gray-900 dark:text-white">{t('From')}:</span> {reqItem.pickupAddress}</p>
-                                                <p className="truncate"><span className="font-bold text-gray-900 dark:text-white">{t('To')}:</span> {reqItem.dropAddress}</p>
-                                                {!isRide && reqItem.receiverName && (
-                                                    <p className="text-[11px] text-gray-400">
-                                                        {t('Receiver')}: {reqItem.receiverName} ({reqItem.receiverMobile})
-                                                    </p>
+
+                                            <div className="mx-4 h-px bg-gray-200 dark:bg-gray-700" />
+
+                                            <div className="pt-2.5 pb-3.5 px-4">
+                                                <div className="text-center py-1 mb-2 border-b border-gray-100 dark:border-gray-700/60">
+                                                    <span className="text-[10px] font-black uppercase tracking-widest text-black dark:text-white block">
+                                                        {t(reqItem.serviceLabel)} • {t('Delivery Charge')}
+                                                    </span>
+                                                    <div className="text-3xl font-black text-black dark:text-white tracking-tight">
+                                                        ₹{charge}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex gap-3 text-left mt-2.5">
+                                                    <div className="flex flex-col items-center pt-1.5 shrink-0">
+                                                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
+                                                        <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1 min-h-[32px]" />
+                                                        <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
+                                                    </div>
+                                                    <div className="flex-1 min-w-0 space-y-2.5">
+                                                        <div>
+                                                            <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{reqItem.senderName}</p>
+                                                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{reqItem.pickupAddress}</p>
+                                                        </div>
+                                                        <div>
+                                                            {!isRide && reqItem.receiverName && (
+                                                                <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{reqItem.receiverName}</p>
+                                                            )}
+                                                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{reqItem.dropAddress}</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {(reqItem.pickupMapUrl || reqItem.dropMapUrl) && (
+                                                    <div className="flex items-center gap-4 pt-2.5 mt-2.5 border-t border-gray-100 dark:border-gray-700 text-[11px] font-bold">
+                                                        {reqItem.pickupMapUrl && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openExternalLink(reqItem.pickupMapUrl)}
+                                                                className="text-gray-800 dark:text-gray-200 flex items-center gap-1 hover:underline"
+                                                            >
+                                                                <ExternalLink size={11} /> {t('Pickup Pin')}
+                                                            </button>
+                                                        )}
+                                                        {reqItem.dropMapUrl && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openExternalLink(reqItem.dropMapUrl)}
+                                                                className="text-gray-800 dark:text-gray-200 flex items-center gap-1 hover:underline"
+                                                            >
+                                                                <ExternalLink size={11} /> {t('Drop Pin')}
+                                                            </button>
+                                                        )}
+                                                    </div>
                                                 )}
                                             </div>
-                                            {(reqItem.pickupMapUrl || reqItem.dropMapUrl) && (
-                                                <div className="flex items-center gap-3 pt-1 text-[11px] font-bold">
-                                                    {reqItem.pickupMapUrl && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openExternalLink(reqItem.pickupMapUrl)}
-                                                            className="text-gray-800 dark:text-gray-200 flex items-center gap-1 hover:underline"
-                                                        >
-                                                            <ExternalLink size={11} /> {t('Pickup Pin')}
-                                                        </button>
-                                                    )}
-                                                    {reqItem.dropMapUrl && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openExternalLink(reqItem.dropMapUrl)}
-                                                            className="text-gray-800 dark:text-gray-200 flex items-center gap-1 hover:underline"
-                                                        >
-                                                            <ExternalLink size={11} /> {t('Drop Pin')}
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            )}
                                         </div>
                                     );
                                 })}

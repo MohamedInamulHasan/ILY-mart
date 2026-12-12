@@ -65,6 +65,14 @@ const porterRequestSchema = new mongoose.Schema({
         type: Number,
         default: null
     },
+    billedDistanceKm: {
+        type: Number,
+        default: null
+    },
+    deliveryCharge: {
+        type: Number,
+        default: 20
+    },
     notes: {
         type: String,
         default: '',

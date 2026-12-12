@@ -21,6 +21,16 @@ const buildMapUrl = (coords) => {
     return `https://www.google.com/maps?q=${coords.lat},${coords.lng}`;
 };
 
+export const calculatePorterCharge = (distanceKm) => {
+    const km = Number(distanceKm);
+    if (!km || isNaN(km) || km <= 0) {
+        return { billedDistanceKm: 0, deliveryCharge: 20 };
+    }
+    const billedDistanceKm = Number((km * 2).toFixed(2));
+    const deliveryCharge = Math.max(20, Math.round(billedDistanceKm * 7));
+    return { billedDistanceKm, deliveryCharge };
+};
+
 const sendPorterTelegramAlert = async (booking) => {
     try {
         const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -31,21 +41,29 @@ const sendPorterTelegramAlert = async (booking) => {
 
         const isRide = booking.serviceType === 'book_ride';
         const lines = [
-            `🚚 <b>New Porter Request: ${escapeHtml(booking.serviceLabel)}</b>`,
-            `👤 <b>${isRide ? 'Customer' : 'Sender'}:</b> ${escapeHtml(booking.senderName)} (${escapeHtml(booking.senderMobile)})`,
-            `📍 <b>Pickup:</b> ${escapeHtml(booking.pickupAddress)}`,
-            booking.pickupMapUrl ? `🔗 Pickup Pin: ${booking.pickupMapUrl}` : null,
-            !isRide ? `📦 <b>Receiver:</b> ${escapeHtml(booking.receiverName)} (${escapeHtml(booking.receiverMobile)})` : null,
-            `🏁 <b>Drop:</b> ${escapeHtml(booking.dropAddress)}`,
-            booking.dropMapUrl ? `🔗 Drop Pin: ${booking.dropMapUrl}` : null,
-            booking.distanceKm != null ? `📏 <b>Distance:</b> ~${booking.distanceKm} km` : null,
+            `🚚 <b>NEW PORTER BOOKING</b>`,
+            `📦 <b>Method:</b> ${escapeHtml(booking.serviceLabel || booking.serviceType)}`,
+            `━━━━━━━━━━━━━━━`,
+            `👤 <b>${isRide ? 'Customer' : 'Sender'} Name:</b> ${escapeHtml(booking.senderName)}`,
+            `📞 <b>${isRide ? 'Customer' : 'Sender'} Mobile:</b> ${escapeHtml(booking.senderMobile)}`,
+            `📍 <b>Pickup Address:</b> ${escapeHtml(booking.pickupAddress)}`,
+            booking.pickupMapUrl ? `🗺️ <b>Pickup Map Pin:</b> ${booking.pickupMapUrl}` : null,
+            `━━━━━━━━━━━━━━━`,
+            !isRide ? `👤 <b>Receiver Name:</b> ${escapeHtml(booking.receiverName)}` : null,
+            !isRide ? `📞 <b>Receiver Mobile:</b> ${escapeHtml(booking.receiverMobile)}` : null,
+            `🏁 <b>${isRide ? 'Drop' : 'Receiver'} Address:</b> ${escapeHtml(booking.dropAddress)}`,
+            booking.dropMapUrl ? `🗺️ <b>Drop Map Pin:</b> ${booking.dropMapUrl}` : null,
+            `━━━━━━━━━━━━━━━`,
+            booking.distanceKm != null ? `📏 <b>Distance:</b> ${booking.distanceKm} km (Billed: ${booking.billedDistanceKm ?? Number((booking.distanceKm * 2).toFixed(2))} km)` : null,
+            `💰 <b>Delivery Charge:</b> ₹${booking.deliveryCharge ?? 20} (Cash on Delivery)`,
             booking.notes ? `📝 <b>Note:</b> ${escapeHtml(booking.notes)}` : null
         ].filter(Boolean);
 
         await axios.post(`https://api.telegram.org/bot${token}/sendMessage`, {
             chat_id: chatId,
             text: lines.join('\n'),
-            parse_mode: 'HTML'
+            parse_mode: 'HTML',
+            disable_web_page_preview: true
         });
     } catch (err) {
         console.warn('Porter Telegram notification warning:', err.message);
@@ -68,6 +86,7 @@ export const createPorterRequest = async (req, res) => {
             dropAddress,
             dropCoordinates,
             distanceKm,
+            deliveryCharge: clientDeliveryCharge,
             notes
         } = req.body;
 
@@ -91,6 +110,16 @@ export const createPorterRequest = async (req, res) => {
             ? { lat: Number(dropCoordinates.lat), lng: Number(dropCoordinates.lng) }
             : { lat: null, lng: null };
 
+        const parsedDistance = distanceKm != null && !isNaN(Number(distanceKm)) ? Number(distanceKm) : null;
+        const { billedDistanceKm, deliveryCharge } = parsedDistance != null
+            ? calculatePorterCharge(parsedDistance)
+            : {
+                billedDistanceKm: null,
+                deliveryCharge: (clientDeliveryCharge != null && !isNaN(Number(clientDeliveryCharge)))
+                    ? Math.max(20, Number(clientDeliveryCharge))
+                    : 20
+            };
+
         const booking = await PorterRequest.create({
             user: req.user?._id || undefined,
             serviceType,
@@ -105,7 +134,9 @@ export const createPorterRequest = async (req, res) => {
             dropAddress: dropAddress.trim(),
             dropCoordinates: dropCoords,
             dropMapUrl: buildMapUrl(dropCoords),
-            distanceKm: distanceKm != null && !isNaN(Number(distanceKm)) ? Number(distanceKm) : null,
+            distanceKm: parsedDistance,
+            billedDistanceKm,
+            deliveryCharge,
             notes: (notes || '').trim(),
             status: 'Pending'
         });

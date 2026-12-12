@@ -100,9 +100,12 @@ const PorterManagement = () => {
                                             <span className="inline-block px-2.5 py-1 rounded-lg bg-[#CBF9B2]/60 text-[#2E5A2E] text-xs font-extrabold whitespace-nowrap">
                                                 {item.serviceLabel || item.serviceType}
                                             </span>
+                                            <div className="text-sm font-black text-gray-900 dark:text-white mt-1.5">
+                                                ₹{item.deliveryCharge ?? 20}
+                                            </div>
                                             {item.distanceKm != null && (
-                                                <div className="text-[11px] font-semibold text-gray-500 mt-1">
-                                                    ~{item.distanceKm} km
+                                                <div className="text-[11px] font-semibold text-gray-500 mt-0.5">
+                                                    {item.distanceKm} km
                                                 </div>
                                             )}
                                             <div className="text-[11px] text-gray-400 mt-1 whitespace-nowrap">
