@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
     ArrowLeft,
-    CheckCircle2,
     Loader2,
     Clock,
     ExternalLink,
@@ -14,6 +13,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { apiService } from '../utils/api';
 import { safeNavigateBack, registerModalBackHandler } from '../utils/useBackButton';
 import { openExternalLink } from '../utils/linkHelper';
+import { playOrderPlacedSound, unlockAudio } from '../utils/soundHelper';
 import PorterMap, { calculateHaversineKm } from '../components/PorterMap';
 
 const PORTER_OPTIONS = [
@@ -243,6 +243,7 @@ const Porter = () => {
 
     const handleNextToCheckout = (e) => {
         e.preventDefault();
+        try { unlockAudio(); } catch {}
         setFormError('');
         setPinAlert(null);
 
@@ -289,6 +290,7 @@ const Porter = () => {
 
     const handleConfirmBooking = async () => {
         setFormError('');
+        try { unlockAudio(); } catch {}
         const cleanSenderMobile = formData.senderMobile.replace(/\D/g, '').slice(-10);
         const cleanReceiverMobile = formData.receiverMobile.replace(/\D/g, '').slice(-10);
 
@@ -318,8 +320,10 @@ const Porter = () => {
                 status: 'Pending',
                 createdAt: new Date().toISOString()
             };
+            try { playOrderPlacedSound(); } catch {}
             setSubmittedBooking(bookingData);
             setIsCheckoutStep(false);
+            setSelectedOption(null);
             fetchMyPorterHistory();
         } catch (err) {
             const msg = err?.response?.data?.message || t('Failed to submit Porter booking. Please try again.');
@@ -329,93 +333,7 @@ const Porter = () => {
         }
     };
 
-    const handleSendWhatsApp = (booking) => {
-        if (!booking) return;
-        const isRide = booking.serviceType === 'book_ride';
-        const lines = [
-            `*ILY mart Porter - ${booking.serviceLabel || selectedOption?.title}*`,
-            `Name: ${booking.senderName} (${booking.senderMobile})`,
-            `Pickup Address: ${booking.pickupAddress}`,
-            booking.pickupCoordinates?.lat != null ? `Pickup Pin: https://www.google.com/maps?q=${booking.pickupCoordinates.lat},${booking.pickupCoordinates.lng}` : null,
-            !isRide ? `Receiver Name: ${booking.receiverName} (${booking.receiverMobile})` : null,
-            `${isRide ? 'Drop' : 'Receiver'} Address: ${booking.dropAddress}`,
-            booking.dropCoordinates?.lat != null ? `Drop Pin: https://www.google.com/maps?q=${booking.dropCoordinates.lat},${booking.dropCoordinates.lng}` : null,
-            booking.distanceKm != null ? `Distance: ${booking.distanceKm} km` : null,
-            `Delivery Charge: ₹${booking.deliveryCharge ?? deliveryCharge} (Cash on Delivery)`,
-            booking.notes ? `Note: ${booking.notes}` : null
-        ].filter(Boolean).join('\n');
-
-        const url = `https://wa.me/919500171980?text=${encodeURIComponent(lines)}`;
-        openExternalLink(url);
-    };
-
-    // 1. Booking Confirmed Summary
-    if (submittedBooking) {
-        const shortId = String(submittedBooking._id || submittedBooking.id || '000000').slice(-6).toUpperCase();
-        const isRide = submittedBooking.serviceType === 'book_ride';
-        return (
-            <div className="min-h-screen bg-[#E8EAEF] dark:bg-gray-900 flex flex-col items-center justify-center p-4">
-                <div className="w-full max-w-md bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-xl border border-gray-100 dark:border-gray-700 text-center space-y-4">
-                    <div className="w-16 h-16 mx-auto rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                        <CheckCircle2 size={36} />
-                    </div>
-                    <div>
-                        <h2 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('Booking Submitted!')}</h2>
-                        <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1">
-                            {t(submittedBooking.serviceLabel || selectedOption?.title)} • #{shortId}
-                        </p>
-                    </div>
-
-                    <div className="bg-gray-50 dark:bg-gray-750 rounded-2xl p-4 text-left space-y-2.5 text-xs border border-gray-100 dark:border-gray-700">
-                        <div className="flex items-center justify-between pb-2 border-b border-gray-200/70 dark:border-gray-700">
-                            <span className="font-bold text-gray-500 uppercase">{t('Delivery Charge')}</span>
-                            <span className="text-base font-black text-gray-900 dark:text-white">₹{submittedBooking.deliveryCharge ?? deliveryCharge}</span>
-                        </div>
-                        <div>
-                            <span className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-[10px]">
-                                {isRide ? t('Pickup') : t('Sender / Pickup')}
-                            </span>
-                            <p className="font-bold text-gray-900 dark:text-white mt-0.5">{submittedBooking.senderName} ({submittedBooking.senderMobile})</p>
-                            <p className="text-gray-600 dark:text-gray-300">{submittedBooking.pickupAddress}</p>
-                        </div>
-
-                        <div className="border-t border-gray-200/70 dark:border-gray-700 pt-2">
-                            <span className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-[10px]">
-                                {isRide ? t('Drop') : t('Receiver / Drop')}
-                            </span>
-                            {!isRide && (
-                                <p className="font-bold text-gray-900 dark:text-white mt-0.5">{submittedBooking.receiverName} ({submittedBooking.receiverMobile})</p>
-                            )}
-                            <p className="text-gray-600 dark:text-gray-300">{submittedBooking.dropAddress}</p>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-col gap-2.5 pt-1">
-                        <button
-                            type="button"
-                            onClick={() => handleSendWhatsApp(submittedBooking)}
-                            className="w-full py-3.5 rounded-full bg-[#25D366] text-white font-bold text-sm shadow-sm hover:opacity-95 active:scale-[0.98] transition-all"
-                        >
-                            {t('Send Booking on WhatsApp')}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSubmittedBooking(null);
-                                setIsCheckoutStep(false);
-                                setSelectedOption(null);
-                            }}
-                            className="w-full py-3.5 rounded-full bg-black text-white font-bold text-sm shadow-sm hover:bg-gray-900 active:scale-[0.98] transition-all"
-                        >
-                            {t('Back to Porter')}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    // 2. Porter Checkout Page (Delivery Panel Card Details -> Cash on Delivery -> Payment Summary & Confirm)
+    // 2. Porter Summary Page (Route Timeline -> Cash on Delivery -> Payment Summary)
     if (selectedOption && isCheckoutStep) {
         const pickupPinUrl = pickupCoords ? `https://www.google.com/maps?q=${pickupCoords.lat},${pickupCoords.lng}` : '';
         const dropPinUrl = dropCoords ? `https://www.google.com/maps?q=${dropCoords.lat},${dropCoords.lng}` : '';
@@ -923,49 +841,49 @@ const Porter = () => {
                                                         <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1.5 min-h-[40px]" />
                                                         <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
                                                     </div>
-                                                    <div className="flex-1 min-w-0 space-y-4">
-                                                        <div className="space-y-1">
-                                                            <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                                                    <div className="flex-1 min-w-0 space-y-3">
+                                                        <div className="space-y-0.5">
+                                                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
                                                                 {isRide ? t('Pickup') : t('Sender Details')}
                                                             </p>
-                                                            <p className="text-[15.5px] font-bold text-gray-900 dark:text-white truncate">{reqItem.senderName}</p>
+                                                            <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{reqItem.senderName}</p>
                                                             {reqItem.senderMobile && (
-                                                                <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400">{reqItem.senderMobile}</p>
+                                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{reqItem.senderMobile}</p>
                                                             )}
-                                                            <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.pickupAddress}</p>
+                                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.pickupAddress}</p>
                                                             {reqItem.pickupMapUrl && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => openExternalLink(reqItem.pickupMapUrl)}
-                                                                    className="inline-flex items-center gap-1 text-[13px] font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
+                                                                    className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
                                                                 >
                                                                     <span>{t('Pickup Pin')}</span>
-                                                                    <ExternalLink size={12} />
+                                                                    <ExternalLink size={11} />
                                                                 </button>
                                                             )}
                                                         </div>
 
-                                                        <div className="space-y-1">
-                                                            <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                                                        <div className="space-y-0.5">
+                                                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
                                                                 {isRide ? t('Drop') : t('Receiver Details')}
                                                             </p>
                                                             {!isRide && reqItem.receiverName && (
                                                                 <>
-                                                                    <p className="text-[15.5px] font-bold text-gray-900 dark:text-white truncate">{reqItem.receiverName}</p>
+                                                                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{reqItem.receiverName}</p>
                                                                     {reqItem.receiverMobile && (
-                                                                        <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400">{reqItem.receiverMobile}</p>
+                                                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{reqItem.receiverMobile}</p>
                                                                     )}
                                                                 </>
                                                             )}
-                                                            <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.dropAddress}</p>
+                                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.dropAddress}</p>
                                                             {reqItem.dropMapUrl && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => openExternalLink(reqItem.dropMapUrl)}
-                                                                    className="inline-flex items-center gap-1 text-[13px] font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
+                                                                    className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
                                                                 >
                                                                     <span>{t('Drop Pin')}</span>
-                                                                    <ExternalLink size={12} />
+                                                                    <ExternalLink size={11} />
                                                                 </button>
                                                             )}
                                                         </div>
@@ -987,6 +905,114 @@ const Porter = () => {
                     </div>
                 )}
             </div>
+
+            {/* Order-Confirm-Style Animated Booking Confirmation Modal (GPay Scalloped Starburst + SFX) */}
+            <AnimatePresence>
+                {submittedBooking && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
+                        className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/75 transform-gpu"
+                    >
+                        <motion.div
+                            initial={{ scale: 0.88, opacity: 0, y: 12 }}
+                            animate={{ scale: 1, opacity: 1, y: 0 }}
+                            exit={{ scale: 0.88, opacity: 0, y: 12 }}
+                            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                            className="bg-white dark:bg-gray-800 rounded-3xl sm:rounded-[2rem] shadow-2xl max-w-sm w-full p-6 sm:p-7 relative overflow-hidden transform-gpu will-change-transform"
+                        >
+                            <div className="text-center">
+                                <div className="relative w-32 h-32 sm:w-36 sm:h-36 mx-auto mb-3 flex items-center justify-center">
+                                    {/* Green star burst rotating ONLY during the entrance movement like GPay */}
+                                    <motion.div
+                                        initial={{ rotate: -40, scale: 0.2, opacity: 0 }}
+                                        animate={{ rotate: 30, scale: 1, opacity: 1 }}
+                                        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                                        className="absolute inset-0 pointer-events-none flex items-center justify-center"
+                                    >
+                                        {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, i) => (
+                                            <motion.div
+                                                key={angle}
+                                                initial={{ scale: 0, opacity: 0 }}
+                                                animate={{ scale: [0, 1.25, 1], opacity: [0, 1, 0.95] }}
+                                                transition={{ duration: 0.5, delay: 0.1 + i * 0.02, ease: 'easeOut' }}
+                                                style={{
+                                                    transform: `rotate(${angle}deg) translateY(-76px)`,
+                                                    transformOrigin: 'center center'
+                                                }}
+                                                className="absolute"
+                                            >
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="#22C55E">
+                                                    <path d="M12 0L14.5 9.5L24 12L14.5 14.5L12 24L9.5 14.5L0 12L9.5 9.5L12 0Z" />
+                                                </svg>
+                                            </motion.div>
+                                        ))}
+                                    </motion.div>
+
+                                    {/* Expanding soft ring */}
+                                    <motion.div
+                                        initial={{ scale: 0.8, opacity: 0.8 }}
+                                        animate={{ scale: 1.45, opacity: 0 }}
+                                        transition={{ duration: 0.8, ease: 'easeOut', delay: 0.1 }}
+                                        className="absolute w-32 h-32 sm:w-36 sm:h-36 rounded-full border-2 border-green-500/40 pointer-events-none"
+                                    />
+
+                                    {/* GPay Scalloped Flower Badge */}
+                                    <motion.div
+                                        initial={{ scale: 0 }}
+                                        animate={{ scale: [0, 1.15, 1] }}
+                                        transition={{ duration: 0.5, ease: [0.34, 1.56, 0.64, 1], delay: 0.05 }}
+                                        className="w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center relative z-10"
+                                    >
+                                        <svg
+                                            viewBox="16 16 68 68"
+                                            className="w-full h-full"
+                                            fill="none"
+                                            xmlns="http://www.w3.org/2000/svg"
+                                        >
+                                            <path
+                                                d="M 79.70 42.04 A 11.5 11.5 0 0 1 79.70 57.96 A 11.5 11.5 0 0 1 71.74 71.74 A 11.5 11.5 0 0 1 57.96 79.70 A 11.5 11.5 0 0 1 42.04 79.70 A 11.5 11.5 0 0 1 28.26 71.74 A 11.5 11.5 0 0 1 20.30 57.96 A 11.5 11.5 0 0 1 20.30 42.04 A 11.5 11.5 0 0 1 28.26 28.26 A 11.5 11.5 0 0 1 42.04 20.30 A 11.5 11.5 0 0 1 57.96 20.30 A 11.5 11.5 0 0 1 71.74 28.26 A 11.5 11.5 0 0 1 79.70 42.04 Z"
+                                                fill="#1EA34B"
+                                            />
+                                            <motion.path
+                                                d="M 36 50.5 L 45.5 59 L 63 41.5"
+                                                stroke="#FFFFFF"
+                                                strokeWidth="6.5"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                initial={{ pathLength: 0, opacity: 0 }}
+                                                animate={{ pathLength: 1, opacity: 1 }}
+                                                transition={{ duration: 0.45, delay: 0.25, ease: 'easeOut' }}
+                                            />
+                                        </svg>
+                                    </motion.div>
+                                </div>
+                                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-1">
+                                    {t('Booking Confirmed!')}
+                                </h2>
+                                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 font-medium">
+                                    {t('Your Porter booking has been placed successfully.')}
+                                </p>
+                                <div className="bg-gray-50 dark:bg-gray-700/50 rounded-2xl p-3 sm:p-3.5 mb-4 sm:mb-5 border border-gray-100 dark:border-gray-600/50">
+                                    <p className="text-[10px] text-gray-400 dark:text-gray-500 mb-0.5 tracking-widest uppercase font-bold">{t('Booking ID')}</p>
+                                    <p className="font-mono font-bold text-gray-900 dark:text-white text-lg sm:text-xl">
+                                        #{String(submittedBooking._id || submittedBooking.id || '000').slice(-6).toUpperCase()}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setSubmittedBooking(null)}
+                                    className="w-full bg-black text-white py-3 sm:py-3.5 px-6 rounded-full font-medium text-sm sm:text-base shadow-lg shadow-gray-200 dark:shadow-gray-900/20 active:scale-[0.98] transition-transform"
+                                >
+                                    {t('Done')}
+                                </button>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };
