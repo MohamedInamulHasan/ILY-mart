@@ -174,52 +174,52 @@ const PorterBookingDetails = ({ booking, charge, onBack }) => {
                         <div className="flex gap-3 text-left">
                             <div className="flex flex-col items-center pt-1.5 shrink-0">
                                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
-                                <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1.5 min-h-[40px]" />
+                                <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1.5 min-h-[48px]" />
                                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
                             </div>
-                            <div className="flex-1 min-w-0 space-y-4">
-                                <div className="space-y-0.5">
-                                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                            <div className="flex-1 min-w-0 flex flex-col justify-between space-y-4">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
                                         {isRide ? t('Pickup') : t('Sender Details')}
                                     </p>
-                                    <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">{booking.senderName}</p>
+                                    <p className="text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight">{booking.senderName}</p>
                                     {booking.senderMobile && (
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{booking.senderMobile}</p>
+                                        <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400">{booking.senderMobile}</p>
                                     )}
-                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{booking.pickupAddress}</p>
+                                    <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{booking.pickupAddress}</p>
                                     {booking.pickupMapUrl && (
                                         <button
                                             type="button"
                                             onClick={() => openExternalLink(booking.pickupMapUrl)}
-                                            className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
+                                            className="inline-flex items-center gap-1 text-[13px] font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
                                         >
                                             <span>{t('Pickup Pin')}</span>
-                                            <ExternalLink size={11} />
+                                            <ExternalLink size={12} />
                                         </button>
                                     )}
                                 </div>
 
-                                <div className="space-y-0.5">
-                                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
                                         {isRide ? t('Drop') : t('Receiver Details')}
                                     </p>
                                     {!isRide && booking.receiverName && (
                                         <>
-                                            <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">{booking.receiverName}</p>
+                                            <p className="text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight">{booking.receiverName}</p>
                                             {booking.receiverMobile && (
-                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{booking.receiverMobile}</p>
+                                                <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400">{booking.receiverMobile}</p>
                                             )}
                                         </>
                                     )}
-                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{booking.dropAddress}</p>
+                                    <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{booking.dropAddress}</p>
                                     {booking.dropMapUrl && (
                                         <button
                                             type="button"
                                             onClick={() => openExternalLink(booking.dropMapUrl)}
-                                            className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
+                                            className="inline-flex items-center gap-1 text-[13px] font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
                                         >
                                             <span>{t('Drop Pin')}</span>
-                                            <ExternalLink size={11} />
+                                            <ExternalLink size={12} />
                                         </button>
                                     )}
                                 </div>
