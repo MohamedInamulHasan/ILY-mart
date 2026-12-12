@@ -49,8 +49,7 @@ const PorterMap = ({
     onRemovePin,
     onPinDrag,
     onDistanceChange,
-    onBack,
-    heightPct = 44
+    onBack
 }) => {
     const { t } = useLanguage();
     const containerRef = useRef(null);
@@ -293,10 +292,7 @@ const PorterMap = ({
     }, [pickupCoords, dropCoords, t]);
 
     return (
-        <div
-            style={{ height: `${heightPct}%` }}
-            className="relative w-full min-h-[120px] shrink-0 bg-gray-100 dark:bg-gray-800 overflow-hidden select-none"
-        >
+        <div className="relative w-full h-[50dvh] shrink-0 bg-gray-100 dark:bg-gray-800 overflow-hidden select-none">
             <div ref={containerRef} className="w-full h-full z-0" />
 
             {/* Top Floating Header Overlay - Back Button + KM Distance Pill Only */}
