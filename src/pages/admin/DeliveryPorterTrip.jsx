@@ -434,16 +434,6 @@ const DeliveryPorterTrip = () => {
                                 <span className="font-medium text-gray-900 dark:text-white">{distanceKm} km</span>
                             </div>
                         )}
-                        {billedDistanceKm != null && billedDistanceKm > 0 && (
-                            <div className="flex justify-between text-gray-500 dark:text-gray-400">
-                                <span>{t('Round Trip (×2)')}</span>
-                                <span className="font-medium text-gray-900 dark:text-white">{billedDistanceKm} km × ₹7</span>
-                            </div>
-                        )}
-                        <div className="flex justify-between text-gray-500 dark:text-gray-400">
-                            <span>{t('Payment Method')}</span>
-                            <span className="font-medium text-gray-900 dark:text-white">{t('Cash on Delivery')}</span>
-                        </div>
                         <div className="pt-2.5 border-t border-gray-100 dark:border-gray-700 mt-2.5 flex justify-between items-end">
                             <span className="font-bold text-gray-900 dark:text-white">{t('Total to Collect')}</span>
                             <span className="text-2xl font-black text-gray-900 dark:text-white">

@@ -175,7 +175,7 @@ const PorterBookingDetails = ({ booking, charge, onBack }) => {
                             <div className="flex flex-col items-center pt-1.5 shrink-0">
                                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
                                 <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1.5 min-h-[40px]" />
-                                <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
                             </div>
                             <div className="flex-1 min-w-0 space-y-4">
                                 <div className="space-y-0.5">
@@ -245,16 +245,6 @@ const PorterBookingDetails = ({ booking, charge, onBack }) => {
                                 <span className="font-medium text-gray-900 dark:text-white">{distanceKm} km</span>
                             </div>
                         )}
-                        {billedKm != null && billedKm > 0 && (
-                            <div className="flex justify-between text-gray-500 dark:text-gray-400">
-                                <span>{t('Round Trip')} (×2)</span>
-                                <span className="font-medium text-gray-900 dark:text-white">{billedKm} km × ₹7</span>
-                            </div>
-                        )}
-                        <div className="flex justify-between text-gray-500 dark:text-gray-400">
-                            <span>{t('Payment Method')}</span>
-                            <span className="font-medium text-gray-900 dark:text-white">{t('Cash on Delivery')}</span>
-                        </div>
                         <div className="pt-2.5 border-t border-gray-100 dark:border-gray-700 mt-2.5 flex justify-between items-end">
                             <span className="font-bold text-gray-900 dark:text-white">{t('Total Amount')}</span>
                             <span className="text-xl font-bold text-gray-900 dark:text-white">₹{charge}</span>

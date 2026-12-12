@@ -79,7 +79,7 @@ const DeliveryPorterCard = ({
                     )}
                 </div>
 
-                {/* Route Timeline: Green Pickup Dot -> Grey Line -> Red Drop Dot */}
+                {/* Route Timeline: Green Pickup Dot -> Grey Line -> Green Drop Dot */}
                 <div className="flex flex-col text-left mt-3">
                     <div className="flex gap-3">
                         <div className="flex flex-col items-center pt-1.5 shrink-0">
@@ -99,7 +99,7 @@ const DeliveryPorterCard = ({
 
                     <div className="flex gap-3">
                         <div className="flex flex-col items-center pt-1.5 shrink-0">
-                            <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
+                            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
                         </div>
 
                         <div className="flex-1 min-w-0">

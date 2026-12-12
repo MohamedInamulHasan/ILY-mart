@@ -130,7 +130,7 @@ const PorterManagement = () => {
                                     <div className="flex flex-col items-center pt-1.5 shrink-0">
                                         <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950" />
                                         <div className="w-[2px] flex-1 bg-gray-200 dark:bg-gray-700 my-1 min-h-[36px]" />
-                                        <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950" />
+                                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950" />
                                     </div>
 
                                     <div className="flex-1 min-w-0 space-y-3">

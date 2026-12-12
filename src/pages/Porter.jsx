@@ -57,7 +57,7 @@ const PORTER_OPTIONS = [
 export const calculatePorterCharge = (distanceKm) => {
     const km = Number(distanceKm) || 0;
     const billedKm = Number((km * 2).toFixed(2));
-    const deliveryCharge = Math.max(20, Math.round(billedKm * 7));
+    const deliveryCharge = Math.max(20, Math.round(km * 10));
     return { oneWayKm: Number(km.toFixed(2)), billedKm, deliveryCharge };
 };
 
@@ -460,7 +460,7 @@ const Porter = () => {
                             <div className="flex flex-col items-center pt-1.5 shrink-0">
                                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
                                 <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1.5 min-h-[48px]" />
-                                <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-950/80 shrink-0" />
                             </div>
 
                             <div className="flex-1 min-w-0 flex flex-col justify-between space-y-4">
@@ -538,14 +538,6 @@ const Porter = () => {
                             <div className="flex justify-between items-center">
                                 <span className="text-[14px] text-gray-500 font-medium">{t('Distance')}</span>
                                 <span className="text-[15px] font-bold text-gray-900 dark:text-white">{oneWayKm} km</span>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <span className="text-[14px] text-gray-500 font-medium">
-                                    {t('Round Trip')} (×2)
-                                </span>
-                                <span className="text-[14px] font-semibold text-gray-700 dark:text-gray-300">
-                                    {billedKm} km × ₹7
-                                </span>
                             </div>
                             <div className="pt-2 border-t border-gray-100 dark:border-gray-700 flex justify-between items-center">
                                 <span className="text-[15px] text-gray-900 dark:text-white font-bold">{t('Total')}</span>

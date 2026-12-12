@@ -30,7 +30,7 @@ export const calculatePorterCharge = (distanceKm) => {
         return { billedDistanceKm: 0, deliveryCharge: 20 };
     }
     const billedDistanceKm = Number((km * 2).toFixed(2));
-    const deliveryCharge = Math.max(20, Math.round(billedDistanceKm * 7));
+    const deliveryCharge = Math.max(20, Math.round(km * 10));
     return { billedDistanceKm, deliveryCharge };
 };
 
@@ -57,8 +57,8 @@ const sendPorterTelegramAlert = async (booking) => {
             `🏁 <b>${isRide ? 'Drop' : 'Receiver'} Address:</b> ${escapeHtml(booking.dropAddress)}`,
             booking.dropMapUrl ? `🗺️ <b>Drop Map Pin:</b> ${booking.dropMapUrl}` : null,
             `━━━━━━━━━━━━━━━`,
-            booking.distanceKm != null ? `📏 <b>Distance:</b> ${booking.distanceKm} km (Billed: ${booking.billedDistanceKm ?? Number((booking.distanceKm * 2).toFixed(2))} km)` : null,
-            `💰 <b>Delivery Charge:</b> ₹${booking.deliveryCharge ?? 20} (Cash on Delivery)`,
+            booking.distanceKm != null ? `📏 <b>Distance:</b> ${booking.distanceKm} km` : null,
+            `💰 <b>Delivery Charge:</b> ₹${booking.deliveryCharge ?? 20}`,
             booking.notes ? `📝 <b>Note:</b> ${escapeHtml(booking.notes)}` : null
         ].filter(Boolean);
 
