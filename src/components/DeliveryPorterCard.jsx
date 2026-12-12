@@ -21,7 +21,7 @@ const DeliveryPorterCard = ({
 
     const deliveryCharge = booking.deliveryCharge ?? 20;
     const distanceKm = booking.distanceKm;
-    const bannerTime = formatOrderBannerTime(booking.createdAt) || formatOrderDateTime(booking.createdAt) || t('Porter Trip');
+    const bannerTime = formatOrderBannerTime(booking.createdAt) || formatOrderDateTime(booking.createdAt) || t('Parcel & Ride Trip');
 
     return (
         <div

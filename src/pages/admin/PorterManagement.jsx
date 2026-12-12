@@ -26,20 +26,20 @@ const PorterManagement = () => {
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm(t('Are you sure you want to delete this Porter booking?'))) return;
+        if (!window.confirm(t('Are you sure you want to delete this Parcel & Ride booking?'))) return;
         try {
             await deletePorterRequest(id);
         } catch {
-            alert(t('Failed to delete Porter booking'));
+            alert(t('Failed to delete Parcel & Ride booking'));
         }
     };
 
     const handleDeleteAll = async () => {
         if (requests.length === 0) return;
-        if (!window.confirm(t('Are you sure you want to delete ALL Porter bookings? This action cannot be undone.'))) return;
+        if (!window.confirm(t('Are you sure you want to delete ALL Parcel & Ride bookings? This action cannot be undone.'))) return;
         try {
             await Promise.all(requests.map(r => deletePorterRequest(r._id || r.id)));
-            alert(t('All Porter bookings deleted successfully!'));
+            alert(t('All Parcel & Ride bookings deleted successfully!'));
         } catch {
             alert(t('Failed to delete some bookings.'));
         }
@@ -282,7 +282,7 @@ const PorterManagement = () => {
             <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
                     <Truck className="text-[#2E5A2E] dark:text-[#CBF9B2]" />
-                    {t('Porter Requests')}
+                    {t('Parcel & Ride Requests')}
                 </h2>
                 <div className="flex items-center gap-2">
                     {requests.length > 0 && (
@@ -290,7 +290,7 @@ const PorterManagement = () => {
                             type="button"
                             onClick={handleDeleteAll}
                             className="px-3 py-2 sm:px-4 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors flex items-center gap-1.5 font-medium shadow-sm active:scale-95 cursor-pointer text-xs sm:text-sm"
-                            title={t('Delete All Porter Bookings')}
+                            title={t('Delete All Parcel & Ride Bookings')}
                         >
                             <Trash2 size={16} />
                             <span>{t('Delete All')}</span>
@@ -300,7 +300,7 @@ const PorterManagement = () => {
                         type="button"
                         onClick={() => refetch()}
                         className={`p-2 rounded-full hover:bg-[#E8F5E9] transition-colors text-[#2E5A2E] dark:text-[#7CA90E] ${isFetching ? 'animate-spin' : ''}`}
-                        title={t('Refresh Porter Requests')}
+                        title={t('Refresh Parcel & Ride Requests')}
                     >
                         <RefreshCw size={22} />
                     </button>
@@ -315,7 +315,7 @@ const PorterManagement = () => {
             {requests.length === 0 && (
                 <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-12 text-center">
                     <Truck size={40} className="mx-auto text-gray-300 dark:text-gray-600 mb-3" />
-                    <p className="text-gray-500 dark:text-gray-400">{t('No Porter bookings yet')}</p>
+                    <p className="text-gray-500 dark:text-gray-400">{t('No Parcel & Ride bookings yet')}</p>
                 </div>
             )}
         </div>

@@ -123,11 +123,18 @@ public class IlyMartMessagingService extends MessagingService {
             boolean isDeliverySession = prefs.getBoolean("delivery_session_active", false);
             String myStoreId = prefs.getString("store_id", "");
             String myStoreName = prefs.getString("store_name", "");
+            boolean isPorterPayload = "true".equalsIgnoreCase(data.get("isPorter")) || FloatingLogoService.isPorterPayload(orderObj);
 
-            if (isStoreSession && !isDeliverySession && (!myStoreId.isEmpty() || !myStoreName.isEmpty())) {
-                if (!FloatingLogoService.isOrderForStore(orderObj, myStoreId, myStoreName)) {
-                    // This order belongs to another store! Do NOT alert this store owner!
+            if (isStoreSession && !isDeliverySession) {
+                if (isPorterPayload) {
+                    // Store owners do not accept Porter trip requests
                     return;
+                }
+                if (!myStoreId.isEmpty() || !myStoreName.isEmpty()) {
+                    if (!FloatingLogoService.isOrderForStore(orderObj, myStoreId, myStoreName)) {
+                        // This order belongs to another store! Do NOT alert this store owner!
+                        return;
+                    }
                 }
             }
 
@@ -197,10 +204,11 @@ public class IlyMartMessagingService extends MessagingService {
     private void postOrderNotification(Map<String, String> data, String orderJsonStr) {
         String orderId = data.get("orderId");
         if (orderId == null) orderId = "";
+        boolean isPorter = "true".equalsIgnoreCase(data.get("isPorter"));
         String shortId = data.containsKey("shortId") ? data.get("shortId") : (orderId.length() >= 6 ? orderId.substring(orderId.length() - 6).toUpperCase() : orderId);
         String total = data.containsKey("total") ? data.get("total") : "";
-        String title = "🚨 New Order #" + shortId + (total.isEmpty() ? "" : " (₹" + total + ")");
-        String body = data.containsKey("body") ? data.get("body") : "Incoming delivery order! Tap to accept.";
+        String title = (isPorter ? "🚚 New Trip #" : "🚨 New Order #") + shortId + (total.isEmpty() ? "" : " (₹" + total + ")");
+        String body = data.containsKey("body") ? data.get("body") : (isPorter ? "Incoming Parcel & Ride trip! Tap to view." : "Incoming delivery order! Tap to accept.");
 
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
@@ -232,15 +240,21 @@ public class IlyMartMessagingService extends MessagingService {
 
         SharedPreferences prefs = getSharedPreferences("ILYMartPrefs", Context.MODE_PRIVATE);
         boolean isStore = prefs.getBoolean("store_session_active", false);
-        String targetPanel = isStore
-                ? (!orderId.isEmpty() ? "/my-store?tab=orders&orderId=" + orderId : "/my-store")
-                : (!orderId.isEmpty() ? "/admin/delivery-order/" + orderId : "/delivery-dashboard");
+        String targetPanel;
+        if (isPorter && !isStore) {
+            targetPanel = !orderId.isEmpty() ? "/admin/delivery-porter/" + orderId : "/delivery-dashboard";
+        } else {
+            targetPanel = isStore
+                    ? (!orderId.isEmpty() ? "/my-store?tab=orders&orderId=" + orderId : "/my-store")
+                    : (!orderId.isEmpty() ? "/admin/delivery-order/" + orderId : "/delivery-dashboard");
+        }
 
         // Tapping notification opens MainActivity directly to order details
         Intent appIntent = new Intent(this, MainActivity.class);
         appIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         appIntent.putExtra("open_incoming_order", true);
         appIntent.putExtra("order_id", orderId);
+        appIntent.putExtra("is_porter", isPorter);
         appIntent.putExtra("open_panel_from_floating", true);
         appIntent.putExtra("target_panel", targetPanel);
 

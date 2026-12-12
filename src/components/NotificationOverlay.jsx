@@ -7,6 +7,7 @@ import { Package, Bell, CheckCircle, Truck, X } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOrders } from '../hooks/queries/useOrders';
+import { usePorterRequests } from '../hooks/queries/usePorterRequests';
 import { useStores } from '../hooks/queries/useStores';
 import IncomingOrderModal from './IncomingOrderModal';
 import { playSuccessSound, playOrderPlacedSound, playOrderAcceptedSound, playOrderDeliveredSound, playOrderCancelledSound, startIncomingOrderAlertSound, stopIncomingOrderAlertSound } from '../utils/soundHelper';
@@ -119,6 +120,11 @@ const NotificationOverlay = () => {
         return Array.isArray(rawOrders) ? rawOrders : (rawOrders?.data || []);
     }, [rawOrders]);
 
+    const { data: rawPorterRequests = [] } = usePorterRequests({ enabled: isDeliveryBoy });
+    const allPorterRequests = useMemo(() => {
+        return Array.isArray(rawPorterRequests) ? rawPorterRequests : (rawPorterRequests?.data || []);
+    }, [rawPorterRequests]);
+
     // Reset session and known orders when user changes or logs in/out
     useEffect(() => {
         sessionStartRef.current = Date.now();
@@ -128,18 +134,31 @@ const NotificationOverlay = () => {
         setIncomingOrder(null);
     }, [user?.id || user?._id]);
 
-    // Check if THIS delivery boy has an active accepted order currently in progress
-    const hasActiveAcceptedOrder = useMemo(() => {
-        if (!isDeliveryBoy) return false;
+    // Check if THIS delivery boy has an active accepted order or Porter trip currently in progress
+    const { hasActiveAcceptedOrder, activeDeliveryItemId } = useMemo(() => {
+        if (!isDeliveryBoy) return { hasActiveAcceptedOrder: false, activeDeliveryItemId: '' };
         const activeOrderId = localStorage.getItem('active_delivery_order_id');
-        if (!activeOrderId) return false;
-        const activeOrder = allOrders.find(o => String(o._id || o.id) === String(activeOrderId));
-        if (activeOrder) {
-            const s = String(activeOrder.status || '').toLowerCase().trim();
-            return s === 'accepted' || s === 'out for delivery' || s === 'shipped';
+        if (activeOrderId) {
+            const activeOrder = allOrders.find(o => String(o._id || o.id) === String(activeOrderId));
+            if (activeOrder) {
+                const s = String(activeOrder.status || '').toLowerCase().trim();
+                if (s === 'accepted' || s === 'out for delivery' || s === 'shipped') {
+                    return { hasActiveAcceptedOrder: true, activeDeliveryItemId: activeOrderId };
+                }
+            }
         }
-        return false;
-    }, [allOrders, isDeliveryBoy]);
+        const activePorterId = localStorage.getItem('active_delivery_porter_id');
+        if (activePorterId) {
+            const activePorter = allPorterRequests.find(p => String(p._id || p.id) === String(activePorterId));
+            if (activePorter) {
+                const s = String(activePorter.status || '').toLowerCase().trim();
+                if (s === 'in progress' || s === 'confirmed') {
+                    return { hasActiveAcceptedOrder: true, activeDeliveryItemId: activePorterId };
+                }
+            }
+        }
+        return { hasActiveAcceptedOrder: false, activeDeliveryItemId: '' };
+    }, [allOrders, allPorterRequests, isDeliveryBoy]);
 
     // Helper to check if order is processing
     const isProcessingStatus = (status) => {
@@ -147,11 +166,16 @@ const NotificationOverlay = () => {
         return s === 'pending' || s === 'processing' || s === 'order placed' || s === 'confirmed';
     };
 
-    // Filter processing orders for delivery boy
+    // Filter processing orders & pending Porter trips for delivery boy
     const processingOrders = useMemo(() => {
         if (!isDeliveryBoy) return [];
         return allOrders.filter(o => isProcessingStatus(o.status));
     }, [allOrders, isDeliveryBoy]);
+
+    const pendingPorterRequests = useMemo(() => {
+        if (!isDeliveryBoy) return [];
+        return allPorterRequests.filter(p => !p.status || String(p.status).toLowerCase().trim() === 'pending');
+    }, [allPorterRequests, isDeliveryBoy]);
 
     // Helper to check if order is undelivered (active until delivered)
     const isUndeliveredStatus = (status) => {
@@ -186,9 +210,8 @@ const NotificationOverlay = () => {
         const syncState = () => {
             if (isDeliveryBoy) {
                 const hasActive = hasActiveAcceptedOrder;
-                const hasPending = processingOrders.length > 0;
-                const activeId = localStorage.getItem('active_delivery_order_id') || '';
-                setOverlayOrdersState({ hasActive, hasPending, activeOrderId: activeId });
+                const hasPending = processingOrders.length > 0 || pendingPorterRequests.length > 0;
+                setOverlayOrdersState({ hasActive, hasPending, activeOrderId: activeDeliveryItemId });
             } else if (isStoreAdmin && myStore) {
                 const hasActive = storeHasActiveAcceptedOrder;
                 const hasPending = storeProcessingOrders.length > 0;
@@ -198,7 +221,7 @@ const NotificationOverlay = () => {
         syncState();
         const interval = setInterval(syncState, 4000);
         return () => clearInterval(interval);
-    }, [hasActiveAcceptedOrder, processingOrders.length, storeHasActiveAcceptedOrder, storeProcessingOrders.length, isDeliveryBoy, isStoreAdmin, myStore]);
+    }, [hasActiveAcceptedOrder, activeDeliveryItemId, processingOrders.length, pendingPorterRequests.length, storeHasActiveAcceptedOrder, storeProcessingOrders.length, isDeliveryBoy, isStoreAdmin, myStore]);
 
     const [isFloatingEnabled, setIsFloatingEnabled] = useState(() => {
         return localStorage.getItem('delivery_floating_overlay_enabled') !== 'false';
@@ -267,8 +290,18 @@ const NotificationOverlay = () => {
                 }
             }
         };
+        const handlePorterStatusUpdated = (e) => {
+            const updated = e.detail;
+            if (updated && ['in progress', 'confirmed', 'completed', 'cancelled'].includes(String(updated.status || '').toLowerCase())) {
+                dismissPorterOrderCard();
+            }
+        };
         window.addEventListener('orders:status_updated', handleStatusUpdated);
-        return () => window.removeEventListener('orders:status_updated', handleStatusUpdated);
+        window.addEventListener('porter:status_updated', handlePorterStatusUpdated);
+        return () => {
+            window.removeEventListener('orders:status_updated', handleStatusUpdated);
+            window.removeEventListener('porter:status_updated', handlePorterStatusUpdated);
+        };
     }, [incomingOrder]);
 
     const handleOrderSkip = (orderToSkip) => {
@@ -399,6 +432,36 @@ const NotificationOverlay = () => {
             }
         };
 
+        const openPorterById = async (porterId) => {
+            if (!porterId) return;
+            const isDeliverySessionActive = localStorage.getItem('delivery_session_active') === 'true' && localStorage.getItem('delivery_boy_logged_out') !== 'true';
+            const isStoreOnly = isStoreAdmin && !isDeliveryBoy;
+            if (!isDeliverySessionActive || isStoreOnly) {
+                return;
+            }
+            try {
+                setIncomingOrder(null);
+                setStartWithAcceptView(false);
+                let bookingData = allPorterRequests.find(p => String(p._id || p.id) === String(porterId));
+                if (!bookingData && apiService.porter?.getById) {
+                    const res = await apiService.porter.getById(porterId);
+                    if (res?.success && res?.data) {
+                        bookingData = res.data;
+                    } else if (res?._id || res?.id) {
+                        bookingData = res;
+                    }
+                }
+                localStorage.setItem('active_delivery_porter_id', porterId);
+                localStorage.setItem('active_delivery_porter_stay', 'true');
+                navigate(`/admin/delivery-porter/${porterId}`, { state: { booking: bookingData } });
+            } catch (err) {
+                console.warn('Failed to fetch porter trip from native event:', err);
+                setIncomingOrder(null);
+                setStartWithAcceptView(false);
+                navigate(`/admin/delivery-porter/${porterId}`);
+            }
+        };
+
         const handleNativeOpenOrder = (e) => {
             const orderId = e.detail?.id || window.__pendingNativeOrderId;
             if (orderId) {
@@ -406,16 +469,31 @@ const NotificationOverlay = () => {
             }
         };
 
-        window.addEventListener('native:open-order', handleNativeOpenOrder);
+        const handleNativeOpenPorter = (e) => {
+            const porterId = e.detail?.id || window.__pendingNativePorterId;
+            if (porterId) {
+                openPorterById(porterId);
+            }
+        };
 
-        // Process immediately if native intent set pending order before React mounted
+        window.addEventListener('native:open-order', handleNativeOpenOrder);
+        window.addEventListener('native:open-porter', handleNativeOpenPorter);
+
+        // Process immediately if native intent set pending order or porter trip before React mounted
         if (window.__pendingNativeOrderId) {
             openOrderById(window.__pendingNativeOrderId);
             window.__pendingNativeOrderId = null;
         }
+        if (window.__pendingNativePorterId) {
+            openPorterById(window.__pendingNativePorterId);
+            window.__pendingNativePorterId = null;
+        }
 
-        return () => window.removeEventListener('native:open-order', handleNativeOpenOrder);
-    }, [allOrders]);
+        return () => {
+            window.removeEventListener('native:open-order', handleNativeOpenOrder);
+            window.removeEventListener('native:open-porter', handleNativeOpenPorter);
+        };
+    }, [allOrders, allPorterRequests]);
 
     useEffect(() => {
         // Allows testing the Porter-style incoming order modal
@@ -584,8 +662,8 @@ const NotificationOverlay = () => {
             if (typeof document !== 'undefined' && document.hidden && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
                 try {
                     const shortId = String(booking._id || booking.id || '000').slice(-6).toUpperCase();
-                    const notif = new Notification(`🚚 New Porter Booking #${shortId} - ₹${booking.deliveryCharge ?? 20}`, {
-                        body: `${booking.serviceLabel || 'Porter'} • ${booking.pickupAddress || ''} → ${booking.dropAddress || ''}`,
+                    const notif = new Notification(`🚚 New Parcel & Ride #${shortId} - ₹${booking.deliveryCharge ?? 20}`, {
+                        body: `${booking.serviceLabel || 'Parcel & Ride'} • ${booking.pickupAddress || ''} → ${booking.dropAddress || ''}`,
                         icon: '/floating-logo.jpg',
                         tag: `porter-${pId}`
                     });
@@ -599,14 +677,24 @@ const NotificationOverlay = () => {
             }
         };
 
+        const handlePorterUpdated = (updated) => {
+            if (!isDeliveryBoy) return;
+            queryClient.invalidateQueries({ queryKey: ['porter'] });
+            if (updated && updated.status && String(updated.status).toLowerCase() !== 'pending') {
+                dismissPorterOrderCard();
+            }
+        };
+
         socket.on('order:updated', handleOrderUpdated);
         socket.on('order:created', handleOrderCreated);
         socket.on('porter:created', handlePorterCreated);
+        socket.on('porter:updated', handlePorterUpdated);
 
         return () => {
             socket.off('order:updated', handleOrderUpdated);
             socket.off('order:created', handleOrderCreated);
             socket.off('porter:created', handlePorterCreated);
+            socket.off('porter:updated', handlePorterUpdated);
         };
     }, [socket, user, isDeliveryBoy, isDeliveryPage, skippedOrderIds, t, navigate, queryClient, location.pathname]);
 

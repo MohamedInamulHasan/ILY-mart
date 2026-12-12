@@ -219,7 +219,7 @@ const DeliveryOrdersListFeed = ({
                         {t('No orders right now')}
                     </h3>
                     <p className="text-xs text-gray-500 mt-1">
-                        {t('New customer orders and Porter bookings will automatically appear here.')}
+                        {t('New customer orders and Parcel & Ride bookings will automatically appear here.')}
                     </p>
                 </div>
             ) : (

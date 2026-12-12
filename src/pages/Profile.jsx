@@ -636,7 +636,7 @@ const Profile = () => {
                           <MenuLink
                               to="/porter"
                               icon={<Truck size={17} strokeWidth={2} />}
-                              title={t('Porter')}
+                              title={t('Parcel & Ride')}
                           />
                      </div>
                 </div>

@@ -71,8 +71,15 @@ public class FloatingLogoService extends Service {
                 || hasToken;
     }
 
-    public static boolean isOrderForStore(JSONObject order, String filterStoreId, String filterStoreName) {
+    public static boolean isPorterPayload(JSONObject order) {
         if (order == null) return false;
+        return order.optBoolean("isPorter", false)
+                || "porter".equalsIgnoreCase(order.optString("bookingType", ""))
+                || (order.has("pickupAddress") && order.has("dropAddress"));
+    }
+
+    public static boolean isOrderForStore(JSONObject order, String filterStoreId, String filterStoreName) {
+        if (order == null || isPorterPayload(order)) return false;
         boolean hasFilterId = filterStoreId != null && !filterStoreId.trim().isEmpty();
         boolean hasFilterName = filterStoreName != null && !filterStoreName.trim().isEmpty();
         if (!hasFilterId && !hasFilterName) {
@@ -150,6 +157,7 @@ public class FloatingLogoService extends Service {
     private boolean isGapWaiting = false;
 
     private static final String ORDERS_API_URL = "https://homly-backend-aash.onrender.com/api/orders";
+    private static final String PORTER_API_URL = "https://homly-backend-aash.onrender.com/api/porter";
     private static final String NOTIFICATION_CHANNEL_ID = "ily_mart_delivery_partner_overlay";
     private static final String ALERT_CHANNEL_ID = "ily_mart_delivery_high_priority_alert";
 
@@ -493,6 +501,11 @@ public class FloatingLogoService extends Service {
 
         SharedPreferences prefs = getSharedPreferences("ILYMartPrefs", Context.MODE_PRIVATE);
         boolean isStore = prefs.getBoolean("store_session_active", false);
+        boolean isDelivery = prefs.getBoolean("delivery_session_active", false);
+        final boolean isPorter = isPorterPayload(order);
+        if (isPorter && isStore && !isDelivery) {
+            return;
+        }
         String activeOrderId = prefs.getString("active_order_id", "").trim();
         boolean hasActive = prefs.getBoolean("has_active_orders", false) && (isStore || !activeOrderId.isEmpty());
         if (hasActive) {
@@ -574,11 +587,29 @@ public class FloatingLogoService extends Service {
             }
 
             double deliveryCharge = -1.0;
-            if (order.has("shipping")) deliveryCharge = order.optDouble("shipping", -1.0);
+            if (isPorter && order.has("deliveryCharge")) deliveryCharge = order.optDouble("deliveryCharge", -1.0);
+            if (deliveryCharge < 0 && order.has("shipping")) deliveryCharge = order.optDouble("shipping", -1.0);
             if (deliveryCharge < 0 && order.has("deliveryFee")) deliveryCharge = order.optDouble("deliveryFee", -1.0);
             if (deliveryCharge < 0 && order.has("deliveryCharge")) deliveryCharge = order.optDouble("deliveryCharge", -1.0);
             if (deliveryCharge < 0) deliveryCharge = 20.0;
             String deliveryChargeStr = deliveryCharge <= 0 ? "FREE" : "₹" + (int) deliveryCharge;
+
+            String porterSenderName = order.optString("senderName", customerName).trim();
+            if (porterSenderName.isEmpty()) porterSenderName = customerName;
+            String porterReceiverName = order.optString("receiverName", "").trim();
+            String porterPickupAddr = order.optString("pickupAddress", street).trim();
+            if (porterPickupAddr.isEmpty()) porterPickupAddr = "Pickup Location";
+            String porterDropAddr = order.optString("dropAddress", dropAddress).trim();
+            if (porterDropAddr.isEmpty()) porterDropAddr = "Drop Location";
+            String porterServiceLabel = order.optString("serviceLabel", order.optString("pickupStore", "Parcel & Ride")).trim();
+            if (porterServiceLabel.isEmpty()) porterServiceLabel = "Parcel & Ride";
+            String porterDistanceStr = "";
+            if (order.has("distanceKm") && !order.isNull("distanceKm")) {
+                double distVal = order.optDouble("distanceKm", -1.0);
+                if (distVal >= 0) {
+                    porterDistanceStr = String.format(java.util.Locale.US, "%.2f", distVal).replaceAll("\\.?0+$", "") + " km";
+                }
+            }
 
             // --- BUILD THE CARD VIEW PROGRAMMATICALLY (EXACT SAME AS IN-APP CARD) ---
             LinearLayout cardLayout = new LinearLayout(this);
@@ -745,81 +776,135 @@ public class FloatingLogoService extends Service {
             detailsParams.setMargins(dp(10), 0, 0, 0);
             detailsCol.setLayoutParams(detailsParams);
 
-            // 1. Customer Name (bold black matching app)
-            TextView nameView = new TextView(this);
-            nameView.setText(customerName);
-            nameView.setTextColor(Color.parseColor("#111827"));
-            nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            nameView.setTypeface(Typeface.DEFAULT_BOLD);
-            detailsCol.addView(nameView);
+            if (isPorter) {
+                // 1. Pickup label + Sender Name (bold black matching app)
+                TextView pickupTitleView = new TextView(this);
+                pickupTitleView.setText("Pickup · " + porterSenderName);
+                pickupTitleView.setTextColor(Color.parseColor("#111827"));
+                pickupTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                pickupTitleView.setTypeface(Typeface.DEFAULT_BOLD);
+                detailsCol.addView(pickupTitleView);
 
-            // 2. Street (address grey)
-            if (!street.isEmpty()) {
-                TextView streetView = new TextView(this);
-                streetView.setText(street);
-                streetView.setTextColor(Color.parseColor("#6B7280"));
-                streetView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-                detailsCol.addView(streetView);
-            }
+                // 2. Pickup Address (grey)
+                if (!porterPickupAddr.isEmpty()) {
+                    TextView pickupAddrView = new TextView(this);
+                    pickupAddrView.setText(porterPickupAddr);
+                    pickupAddrView.setTextColor(Color.parseColor("#6B7280"));
+                    pickupAddrView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                    detailsCol.addView(pickupAddrView);
+                }
 
-            // 3. City (address grey)
-            if (!city.isEmpty()) {
-                TextView cityView = new TextView(this);
-                cityView.setText(city);
-                cityView.setTextColor(Color.parseColor("#6B7280"));
-                cityView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-                detailsCol.addView(cityView);
-            }
-
-            // 4. Items count
-            if (itemCount > 0) {
-                TextView itemsView = new TextView(this);
-                itemsView.setText("📦  " + itemCount + (itemCount == 1 ? " item" : " items"));
-                itemsView.setTextColor(Color.parseColor("#6B7280"));
-                itemsView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                itemsView.setTypeface(Typeface.DEFAULT_BOLD);
-                LinearLayout.LayoutParams itemsParams = new LinearLayout.LayoutParams(
+                // 3. Service Type & Distance
+                TextView serviceInfoView = new TextView(this);
+                serviceInfoView.setText("🚚  " + porterServiceLabel + (porterDistanceStr.isEmpty() ? "" : "  •  " + porterDistanceStr));
+                serviceInfoView.setTextColor(Color.parseColor("#6B7280"));
+                serviceInfoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                serviceInfoView.setTypeface(Typeface.DEFAULT_BOLD);
+                LinearLayout.LayoutParams sInfoParams = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                 );
-                itemsParams.setMargins(0, dp(2), 0, 0);
-                itemsView.setLayoutParams(itemsParams);
-                detailsCol.addView(itemsView);
-            }
+                sInfoParams.setMargins(0, dp(2), 0, 0);
+                serviceInfoView.setLayoutParams(sInfoParams);
+                detailsCol.addView(serviceInfoView);
 
-            // 5. Scheduled Delivery Label (address grey)
-            TextView schedLabel = new TextView(this);
-            schedLabel.setTextColor(Color.parseColor("#6B7280"));
-            schedLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            LinearLayout.LayoutParams schedLabelParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            schedLabelParams.setMargins(0, dp(10), 0, 0);
-            schedLabel.setLayoutParams(schedLabelParams);
-            detailsCol.addView(schedLabel);
+                // 4. Drop Label + Receiver (grey)
+                TextView dropTitleView = new TextView(this);
+                dropTitleView.setText(porterReceiverName.isEmpty() ? "Drop Location" : "Drop · " + porterReceiverName);
+                dropTitleView.setTextColor(Color.parseColor("#6B7280"));
+                dropTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                LinearLayout.LayoutParams dTitleParams = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                dTitleParams.setMargins(0, dp(10), 0, 0);
+                dropTitleView.setLayoutParams(dTitleParams);
+                detailsCol.addView(dropTitleView);
 
-            // 6. Time Slot (bold black matching name - formatted range like '6 PM - 7 PM' or 'Not Mentioned')
-            String rawScheduledTime = order.optString("scheduledDeliveryTime", order.optString("deliveryTime", ""));
-            if (shippingAddress != null && (rawScheduledTime.isEmpty() || rawScheduledTime.equalsIgnoreCase("null"))) {
-                rawScheduledTime = shippingAddress.optString("deliveryTime", shippingAddress.optString("scheduledDeliveryTime", ""));
-            }
-            if (rawScheduledTime == null || rawScheduledTime.equalsIgnoreCase("null") || rawScheduledTime.equalsIgnoreCase("undefined")) {
-                rawScheduledTime = "";
-            }
-            boolean isScheduled = !rawScheduledTime.isEmpty() && !rawScheduledTime.toLowerCase().contains("instant") && !rawScheduledTime.equalsIgnoreCase("null") && !rawScheduledTime.equalsIgnoreCase("Not Mentioned");
-            schedLabel.setText(isScheduled ? "Scheduled Delivery" : "Delivery Time");
+                // 5. Drop Address (bold black matching name/time)
+                TextView dropAddrView = new TextView(this);
+                dropAddrView.setText(porterDropAddr);
+                dropAddrView.setTextColor(Color.parseColor("#111827"));
+                dropAddrView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                dropAddrView.setTypeface(Typeface.DEFAULT_BOLD);
+                detailsCol.addView(dropAddrView);
+            } else {
+                // 1. Customer Name (bold black matching app)
+                TextView nameView = new TextView(this);
+                nameView.setText(customerName);
+                nameView.setTextColor(Color.parseColor("#111827"));
+                nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                nameView.setTypeface(Typeface.DEFAULT_BOLD);
+                detailsCol.addView(nameView);
 
-            String scheduledTime = formatDeliveryRange(rawScheduledTime);
-            if (scheduledTime == null || scheduledTime.trim().isEmpty() || scheduledTime.equalsIgnoreCase("null") || scheduledTime.equalsIgnoreCase("undefined")) {
-                scheduledTime = "Not Mentioned";
+                // 2. Street (address grey)
+                if (!street.isEmpty()) {
+                    TextView streetView = new TextView(this);
+                    streetView.setText(street);
+                    streetView.setTextColor(Color.parseColor("#6B7280"));
+                    streetView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                    detailsCol.addView(streetView);
+                }
+
+                // 3. City (address grey)
+                if (!city.isEmpty()) {
+                    TextView cityView = new TextView(this);
+                    cityView.setText(city);
+                    cityView.setTextColor(Color.parseColor("#6B7280"));
+                    cityView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                    detailsCol.addView(cityView);
+                }
+
+                // 4. Items count
+                if (itemCount > 0) {
+                    TextView itemsView = new TextView(this);
+                    itemsView.setText("📦  " + itemCount + (itemCount == 1 ? " item" : " items"));
+                    itemsView.setTextColor(Color.parseColor("#6B7280"));
+                    itemsView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                    itemsView.setTypeface(Typeface.DEFAULT_BOLD);
+                    LinearLayout.LayoutParams itemsParams = new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                    );
+                    itemsParams.setMargins(0, dp(2), 0, 0);
+                    itemsView.setLayoutParams(itemsParams);
+                    detailsCol.addView(itemsView);
+                }
+
+                // 5. Scheduled Delivery Label (address grey)
+                TextView schedLabel = new TextView(this);
+                schedLabel.setTextColor(Color.parseColor("#6B7280"));
+                schedLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                LinearLayout.LayoutParams schedLabelParams = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                schedLabelParams.setMargins(0, dp(10), 0, 0);
+                schedLabel.setLayoutParams(schedLabelParams);
+                detailsCol.addView(schedLabel);
+
+                // 6. Time Slot (bold black matching name - formatted range like '6 PM - 7 PM' or 'Not Mentioned')
+                String rawScheduledTime = order.optString("scheduledDeliveryTime", order.optString("deliveryTime", ""));
+                if (shippingAddress != null && (rawScheduledTime.isEmpty() || rawScheduledTime.equalsIgnoreCase("null"))) {
+                    rawScheduledTime = shippingAddress.optString("deliveryTime", shippingAddress.optString("scheduledDeliveryTime", ""));
+                }
+                if (rawScheduledTime == null || rawScheduledTime.equalsIgnoreCase("null") || rawScheduledTime.equalsIgnoreCase("undefined")) {
+                    rawScheduledTime = "";
+                }
+                boolean isScheduled = !rawScheduledTime.isEmpty() && !rawScheduledTime.toLowerCase().contains("instant") && !rawScheduledTime.equalsIgnoreCase("null") && !rawScheduledTime.equalsIgnoreCase("Not Mentioned");
+                schedLabel.setText(isScheduled ? "Scheduled Delivery" : "Delivery Time");
+
+                String scheduledTime = formatDeliveryRange(rawScheduledTime);
+                if (scheduledTime == null || scheduledTime.trim().isEmpty() || scheduledTime.equalsIgnoreCase("null") || scheduledTime.equalsIgnoreCase("undefined")) {
+                    scheduledTime = "Not Mentioned";
+                }
+                TextView schedTimeView = new TextView(this);
+                schedTimeView.setText(scheduledTime);
+                schedTimeView.setTextColor(Color.parseColor("#111827"));
+                schedTimeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                schedTimeView.setTypeface(Typeface.DEFAULT_BOLD);
+                detailsCol.addView(schedTimeView);
             }
-            TextView schedTimeView = new TextView(this);
-            schedTimeView.setText(scheduledTime);
-            schedTimeView.setTextColor(Color.parseColor("#111827"));
-            schedTimeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            schedTimeView.setTypeface(Typeface.DEFAULT_BOLD);
-            detailsCol.addView(schedTimeView);
 
             routeRow.addView(detailsCol);
             bodyLayout.addView(routeRow);
@@ -876,9 +961,10 @@ public class FloatingLogoService extends Service {
             });
             sheenAnim.start();
 
-            // Centered Text Label: VIEW ORDER 8s
+            // Centered Text Label: VIEW ORDER 8s / VIEW TRIP 8s
+            final String swipeLabelPrefix = isPorter ? "VIEW TRIP  " : "VIEW ORDER  ";
             final TextView swipeLabel = new TextView(this);
-            swipeLabel.setText("VIEW ORDER  8s");
+            swipeLabel.setText(swipeLabelPrefix + "8s");
             swipeLabel.setTextColor(Color.WHITE);
             swipeLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             swipeLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1011,7 +1097,7 @@ public class FloatingLogoService extends Service {
                                                     public void run() {
                                                         dismissPorterOrderCardInternal();
                                                         removePendingOrder(orderId);
-                                                        openApp(orderId);
+                                                        openApp(orderId, isPorter);
                                                     }
                                                 }, 200);
                                             }
@@ -1043,7 +1129,7 @@ public class FloatingLogoService extends Service {
                 @Override
                 public void onTick(long millisUntilFinished) {
                     int sec = (int) Math.ceil(millisUntilFinished / 1000.0);
-                    swipeLabel.setText("VIEW ORDER  " + sec + "s");
+                    swipeLabel.setText(swipeLabelPrefix + sec + "s");
                 }
 
                 @Override
@@ -1094,7 +1180,9 @@ public class FloatingLogoService extends Service {
             }
 
             // Also post Heads-Up Notification
-            postHighPriorityOrderNotification(shortId, deliveryChargeStr, pickupStore, dropAddress, orderId);
+            String notifPickup = isPorter ? (porterServiceLabel + " (" + porterPickupAddr + ")") : pickupStore;
+            String notifDrop = isPorter ? porterDropAddr : dropAddress;
+            postHighPriorityOrderNotification(shortId, deliveryChargeStr, notifPickup, notifDrop, orderId, isPorter);
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -1338,12 +1426,21 @@ public class FloatingLogoService extends Service {
     }
 
     private void openApp(String orderId) {
+        openApp(orderId, false);
+    }
+
+    private void openApp(String orderId, boolean isPorter) {
         try {
             SharedPreferences prefs = getSharedPreferences("ILYMartPrefs", Context.MODE_PRIVATE);
             boolean isStore = prefs.getBoolean("store_session_active", false);
-            String targetPanel = isStore
-                    ? (orderId != null && !orderId.trim().isEmpty() ? "/my-store?tab=orders&orderId=" + orderId : "/my-store")
-                    : (orderId != null && !orderId.trim().isEmpty() ? "/admin/delivery-order/" + orderId : "/delivery-dashboard");
+            String targetPanel;
+            if (isPorter && !isStore) {
+                targetPanel = (orderId != null && !orderId.trim().isEmpty()) ? "/admin/delivery-porter/" + orderId : "/delivery-dashboard";
+            } else {
+                targetPanel = isStore
+                        ? (orderId != null && !orderId.trim().isEmpty() ? "/my-store?tab=orders&orderId=" + orderId : "/my-store")
+                        : (orderId != null && !orderId.trim().isEmpty() ? "/admin/delivery-order/" + orderId : "/delivery-dashboard");
+            }
 
             Intent intent = new Intent(this, MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
@@ -1351,6 +1448,7 @@ public class FloatingLogoService extends Service {
                     | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             intent.putExtra("open_panel_from_floating", true);
             intent.putExtra("target_panel", targetPanel);
+            intent.putExtra("is_porter", isPorter);
             if (orderId != null) {
                 intent.putExtra("open_incoming_order", true);
                 intent.putExtra("order_id", orderId);
@@ -1416,19 +1514,10 @@ public class FloatingLogoService extends Service {
         }, 2, 5, TimeUnit.SECONDS);
     }
 
-    private void pollForPendingOrders() {
-        SharedPreferences prefs = getSharedPreferences("ILYMartPrefs", Context.MODE_PRIVATE);
-        boolean enabled = prefs.getBoolean("floating_enabled", false);
-        boolean sessionActive = isSessionActive(prefs);
-        if (!enabled || !sessionActive) {
-            stopServiceAndHide();
-            return;
-        }
-        String token = prefs.getString("authToken", null);
-
+    private JSONArray fetchJsonArray(String apiUrl, String token) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL(ORDERS_API_URL);
+            URL url = new URL(apiUrl);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(8000);
@@ -1439,8 +1528,7 @@ public class FloatingLogoService extends Service {
                 conn.setRequestProperty("Authorization", "Bearer " + token.trim());
             }
 
-            int code = conn.getResponseCode();
-            if (code == 200) {
+            if (conn.getResponseCode() == 200) {
                 BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
                 StringBuilder sb = new StringBuilder();
                 String line;
@@ -1449,98 +1537,127 @@ public class FloatingLogoService extends Service {
                 }
                 reader.close();
 
-                String jsonResponse = sb.toString();
-                JSONArray ordersArray = null;
-
-                if (jsonResponse.trim().startsWith("[")) {
-                    ordersArray = new JSONArray(jsonResponse);
-                } else {
+                String jsonResponse = sb.toString().trim();
+                if (jsonResponse.startsWith("[")) {
+                    return new JSONArray(jsonResponse);
+                } else if (!jsonResponse.isEmpty()) {
                     JSONObject obj = new JSONObject(jsonResponse);
                     if (obj.has("data") && obj.optJSONArray("data") != null) {
-                        ordersArray = obj.optJSONArray("data");
+                        return obj.optJSONArray("data");
                     }
-                }
-
-                String filterStoreId = prefs.getString("store_id", "");
-                String filterStoreName = prefs.getString("store_name", "");
-                boolean isDeliveryMode = prefs.getBoolean("delivery_session_active", false);
-                boolean isStoreMode = prefs.getBoolean("store_session_active", false) && !isDeliveryMode;
-
-                boolean foundAccepted = false;
-                boolean foundPending = false;
-                if (ordersArray != null && ordersArray.length() > 0) {
-                    synchronized (pendingOrdersQueue) {
-                        pendingOrdersQueue.clear();
-                        for (int i = 0; i < ordersArray.length(); i++) {
-                            JSONObject order = ordersArray.optJSONObject(i);
-                            if (order == null) continue;
-
-                            // If store mode: strictly filter only orders for this store!
-                            if (isStoreMode) {
-                                if (!isOrderForStore(order, filterStoreId, filterStoreName)) {
-                                    continue;
-                                }
-                            }
-
-                            String status = order.optString("status", "");
-                            String oId = order.optString("_id", order.optString("id", "")).trim();
-                            if (isStoreMode) {
-                                if ("Accepted".equalsIgnoreCase(status) || "Out for Delivery".equalsIgnoreCase(status) || "Shipped".equalsIgnoreCase(status)) {
-                                    foundAccepted = true;
-                                }
-                            } else {
-                                String activeOrderId = prefs.getString("active_order_id", "").trim();
-                                if (!activeOrderId.isEmpty() && activeOrderId.equals(oId)) {
-                                    if ("Accepted".equalsIgnoreCase(status) || "Out for Delivery".equalsIgnoreCase(status) || "Shipped".equalsIgnoreCase(status)) {
-                                        foundAccepted = true;
-                                    }
-                                }
-                            }
-                            if ("Pending".equalsIgnoreCase(status)
-                                    || "Processing".equalsIgnoreCase(status)
-                                    || "Order Placed".equalsIgnoreCase(status)
-                                    || "Confirmed".equalsIgnoreCase(status)) {
-                                foundPending = true;
-                                pendingOrdersQueue.add(order);
-                            }
-                        }
-                    }
-                } else {
-                    synchronized (pendingOrdersQueue) {
-                        pendingOrdersQueue.clear();
-                    }
-                }
-
-                // Clean up alertedOrderIds for completed/cancelled orders
-                if (ordersArray != null) {
-                    Set<String> currentIds = new HashSet<>();
-                    for (int i = 0; i < ordersArray.length(); i++) {
-                        JSONObject o = ordersArray.optJSONObject(i);
-                        if (o != null) {
-                            String oid = o.optString("_id", o.optString("id", "")).trim();
-                            if (!oid.isEmpty()) currentIds.add(oid);
-                        }
-                    }
-                    alertedOrderIds.retainAll(currentIds);
-                }
-
-                final boolean finalActive = foundAccepted;
-                final boolean finalPending = foundPending;
-                mainHandler.post(() -> updateOrdersState(finalActive, finalPending));
-
-                boolean suppressAlertsForAccepted = foundAccepted;
-
-                // Alert pending/processing orders if any outside the app (suppressed when delivery boy has an accepted order)
-                if (!suppressAlertsForAccepted && orderCardView == null && !isAppInForeground && !isGapWaiting && !pendingOrdersQueue.isEmpty()) {
-                    mainHandler.post(() -> showNextPendingOrderIfAny());
                 }
             }
-        } catch (Exception e) {
+        } catch (Exception ignored) {
             // Network failure or backend wake-up; ignore and retry next cycle
         } finally {
             if (conn != null) {
                 conn.disconnect();
             }
+        }
+        return null;
+    }
+
+    private void pollForPendingOrders() {
+        SharedPreferences prefs = getSharedPreferences("ILYMartPrefs", Context.MODE_PRIVATE);
+        boolean enabled = prefs.getBoolean("floating_enabled", false);
+        boolean sessionActive = isSessionActive(prefs);
+        if (!enabled || !sessionActive) {
+            stopServiceAndHide();
+            return;
+        }
+        String token = prefs.getString("authToken", null);
+
+        JSONArray ordersArray = fetchJsonArray(ORDERS_API_URL, token);
+        boolean isDeliveryMode = prefs.getBoolean("delivery_session_active", false);
+        boolean isStoreMode = prefs.getBoolean("store_session_active", false) && !isDeliveryMode;
+        JSONArray porterArray = !isStoreMode ? fetchJsonArray(PORTER_API_URL, token) : null;
+
+        if (ordersArray == null && porterArray == null) {
+            return;
+        }
+
+        String filterStoreId = prefs.getString("store_id", "");
+        String filterStoreName = prefs.getString("store_name", "");
+        String activeOrderId = prefs.getString("active_order_id", "").trim();
+
+        boolean foundAccepted = false;
+        boolean foundPending = false;
+        Set<String> currentIds = new HashSet<>();
+
+        synchronized (pendingOrdersQueue) {
+            pendingOrdersQueue.clear();
+
+            if (ordersArray != null) {
+                for (int i = 0; i < ordersArray.length(); i++) {
+                    JSONObject order = ordersArray.optJSONObject(i);
+                    if (order == null) continue;
+
+                    String oId = order.optString("_id", order.optString("id", "")).trim();
+                    if (!oId.isEmpty()) currentIds.add(oId);
+
+                    if (isStoreMode && !isOrderForStore(order, filterStoreId, filterStoreName)) {
+                        continue;
+                    }
+
+                    String status = order.optString("status", "");
+                    if (isStoreMode) {
+                        if ("Accepted".equalsIgnoreCase(status) || "Out for Delivery".equalsIgnoreCase(status) || "Shipped".equalsIgnoreCase(status)) {
+                            foundAccepted = true;
+                        }
+                    } else if (!activeOrderId.isEmpty() && activeOrderId.equals(oId)) {
+                        if ("Accepted".equalsIgnoreCase(status) || "Out for Delivery".equalsIgnoreCase(status) || "Shipped".equalsIgnoreCase(status)) {
+                            foundAccepted = true;
+                        }
+                    }
+
+                    if ("Pending".equalsIgnoreCase(status)
+                            || "Processing".equalsIgnoreCase(status)
+                            || "Order Placed".equalsIgnoreCase(status)
+                            || "Confirmed".equalsIgnoreCase(status)) {
+                        foundPending = true;
+                        pendingOrdersQueue.add(order);
+                    }
+                }
+            }
+
+            if (porterArray != null && !isStoreMode) {
+                for (int i = 0; i < porterArray.length(); i++) {
+                    JSONObject porter = porterArray.optJSONObject(i);
+                    if (porter == null) continue;
+
+                    String pId = porter.optString("_id", porter.optString("id", "")).trim();
+                    if (!pId.isEmpty()) currentIds.add(pId);
+
+                    try {
+                        porter.put("isPorter", true);
+                        porter.put("bookingType", "porter");
+                    } catch (Exception ignored) {}
+
+                    String status = porter.optString("status", "");
+                    if (!activeOrderId.isEmpty() && activeOrderId.equals(pId)) {
+                        if ("In Progress".equalsIgnoreCase(status) || "Confirmed".equalsIgnoreCase(status)) {
+                            foundAccepted = true;
+                        }
+                    }
+
+                    if ("Pending".equalsIgnoreCase(status)) {
+                        foundPending = true;
+                        pendingOrdersQueue.add(porter);
+                    }
+                }
+            }
+        }
+
+        // Clean up alertedOrderIds for completed/cancelled items
+        alertedOrderIds.retainAll(currentIds);
+
+        final boolean finalActive = foundAccepted;
+        final boolean finalPending = foundPending;
+        mainHandler.post(() -> updateOrdersState(finalActive, finalPending));
+
+        // Alert pending orders/trips if any outside the app (suppressed when delivery boy has an accepted order or trip)
+        if (!foundAccepted && orderCardView == null && !isAppInForeground && !isGapWaiting && !pendingOrdersQueue.isEmpty()) {
+            mainHandler.post(() -> showNextPendingOrderIfAny());
         }
     }
 
@@ -1595,6 +1712,10 @@ public class FloatingLogoService extends Service {
     }
 
     private void postHighPriorityOrderNotification(String shortId, String earning, String pickup, String drop, String orderId) {
+        postHighPriorityOrderNotification(shortId, earning, pickup, drop, orderId, false);
+    }
+
+    private void postHighPriorityOrderNotification(String shortId, String earning, String pickup, String drop, String orderId, boolean isPorter) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel alertChannel = new NotificationChannel(
                     ALERT_CHANNEL_ID,
@@ -1614,14 +1735,20 @@ public class FloatingLogoService extends Service {
 
         SharedPreferences prefs = getSharedPreferences("ILYMartPrefs", Context.MODE_PRIVATE);
         boolean isStore = prefs.getBoolean("store_session_active", false);
-        String targetPanel = isStore
-                ? (orderId != null && !orderId.trim().isEmpty() ? "/my-store?tab=orders&orderId=" + orderId : "/my-store")
-                : (orderId != null && !orderId.trim().isEmpty() ? "/admin/delivery-order/" + orderId : "/delivery-dashboard");
+        String targetPanel;
+        if (isPorter && !isStore) {
+            targetPanel = (orderId != null && !orderId.trim().isEmpty()) ? "/admin/delivery-porter/" + orderId : "/delivery-dashboard";
+        } else {
+            targetPanel = isStore
+                    ? (orderId != null && !orderId.trim().isEmpty() ? "/my-store?tab=orders&orderId=" + orderId : "/my-store")
+                    : (orderId != null && !orderId.trim().isEmpty() ? "/admin/delivery-order/" + orderId : "/delivery-dashboard");
+        }
 
         Intent openOrderIntent = new Intent(this, MainActivity.class);
         openOrderIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         openOrderIntent.putExtra("open_panel_from_floating", true);
         openOrderIntent.putExtra("target_panel", targetPanel);
+        openOrderIntent.putExtra("is_porter", isPorter);
         openOrderIntent.putExtra("open_incoming_order", true);
         openOrderIntent.putExtra("order_id", orderId);
 
@@ -1632,8 +1759,9 @@ public class FloatingLogoService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
         );
 
+        String titlePrefix = isPorter ? "🚚 New Trip #" : "🚨 New Order #";
         Notification notif = new NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
-                .setContentTitle("🚨 New Order #" + shortId + " (" + earning + ")")
+                .setContentTitle(titlePrefix + shortId + " (" + earning + ")")
                 .setContentText(pickup + " ➔ " + drop)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)

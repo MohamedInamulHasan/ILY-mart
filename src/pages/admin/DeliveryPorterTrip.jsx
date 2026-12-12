@@ -81,7 +81,7 @@ const DeliveryPorterTrip = () => {
     const isCancelled = status === 'Cancelled';
 
     const bookingIdShort = String(booking?._id || booking?.id || activePorterId || '000000').slice(-6).toUpperCase();
-    const dateFormatted = formatOrderBannerTime(booking?.createdAt) || formatOrderDateTime(booking?.createdAt) || t('Porter Trip');
+    const dateFormatted = formatOrderBannerTime(booking?.createdAt) || formatOrderDateTime(booking?.createdAt) || t('Parcel & Ride Trip');
     const isRide = booking?.serviceType === 'book_ride';
     const charge = Number(booking?.deliveryCharge ?? 20);
     const distanceKm = booking?.distanceKm;
@@ -143,7 +143,7 @@ const DeliveryPorterTrip = () => {
                 isOpen: true,
                 type: 'delivered',
                 title: t('Trip Completed!'),
-                subtitle: t('Porter trip ended successfully'),
+                subtitle: t('Trip ended successfully'),
                 duration: 750
             });
         } catch (err) {
@@ -170,7 +170,7 @@ const DeliveryPorterTrip = () => {
                 isOpen: true,
                 type: 'cancelled',
                 title: t('Trip Cancelled'),
-                subtitle: t('Porter booking has been cancelled'),
+                subtitle: t('Booking has been cancelled'),
                 duration: 750
             });
         } catch (err) {
@@ -200,7 +200,7 @@ const DeliveryPorterTrip = () => {
         return (
             <div className="min-h-screen bg-[#E8EAEF] dark:bg-gray-900 flex flex-col items-center justify-center p-4">
                 <AlertCircle size={48} className="text-gray-400 mb-3" />
-                <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('Porter Trip Not Found')}</h2>
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('Trip Not Found')}</h2>
                 <button
                     onClick={handleLeave}
                     className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-black text-white font-bold text-sm shadow-md active:scale-95 transition-transform mt-2 cursor-pointer"
@@ -248,7 +248,7 @@ const DeliveryPorterTrip = () => {
                                     {t('Cancel Trip')} #{bookingIdShort}?
                                 </h3>
                                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                    {t('Are you sure you want to cancel this Porter trip?')}
+                                    {t('Are you sure you want to cancel this trip?')}
                                 </p>
                             </div>
                             <div className="pt-2">

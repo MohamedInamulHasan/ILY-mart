@@ -514,7 +514,7 @@ const AdminDashboard = () => {
                             />
                             <SidebarItem
                                 icon={<Truck size={20} />}
-                                label={t('Porter Requests')}
+                                label={t('Parcel & Ride Requests')}
                                 id="porter-requests"
                                 active={activeTab === 'porter-requests'}
                                 onClick={setActiveTab}

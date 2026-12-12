@@ -83,13 +83,13 @@ export const sendServiceRequestNtfyAlert = async (serviceRequest) => {
  */
 export const sendPorterNtfyAlert = async (booking) => {
     try {
-        const serviceLabel = booking.serviceLabel || booking.serviceType || 'Porter';
+        const serviceLabel = booking.serviceLabel || booking.serviceType || 'Parcel & Ride';
         const charge = booking.deliveryCharge ?? 20;
         const dist = booking.distanceKm != null ? `${booking.distanceKm} km` : 'Distance N/A';
         const sender = booking.senderName || 'Customer';
         const mobile = booking.senderMobile || 'N/A';
 
-        const title = `🚚 New Porter: ${serviceLabel} (₹${charge})`;
+        const title = `🚚 New Parcel & Ride: ${serviceLabel} (₹${charge})`;
         const message = `Customer: ${sender} (${mobile})\nPickup: ${booking.pickupAddress}\nDrop: ${booking.dropAddress}\nDistance: ${dist} | Charge: ₹${charge}`;
 
         return await sendNtfyNotification(title, message, 'max', 'truck,rotating_light');

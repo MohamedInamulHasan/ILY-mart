@@ -44,7 +44,7 @@ const sendPorterTelegramAlert = async (booking) => {
 
         const isRide = booking.serviceType === 'book_ride';
         const lines = [
-            `🚚 <b>NEW PORTER BOOKING</b>`,
+            `🚚 <b>NEW PARCEL &amp; RIDE BOOKING</b>`,
             `📦 <b>Method:</b> ${escapeHtml(booking.serviceLabel || booking.serviceType)}`,
             `━━━━━━━━━━━━━━━`,
             `👤 <b>${isRide ? 'Customer' : 'Sender'} Name:</b> ${escapeHtml(booking.senderName)}`,

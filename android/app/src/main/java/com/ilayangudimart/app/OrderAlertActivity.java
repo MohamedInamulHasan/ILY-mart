@@ -181,6 +181,7 @@ public class OrderAlertActivity extends AppCompatActivity {
     }
 
     private View buildOrderCardView(JSONObject order) {
+        final boolean isPorter = FloatingLogoService.isPorterPayload(order);
         String orderId = order.optString("_id", order.optString("id", order.optString("orderId", "")));
         String shortId = order.optString("shortId", "");
         if (shortId.isEmpty()) {
@@ -204,8 +205,30 @@ public class OrderAlertActivity extends AppCompatActivity {
         }
 
         double totalAmount = order.optDouble("total", order.optDouble("totalAmount", order.optDouble("totalPrice", 0.0)));
-        double deliveryCharge = order.optDouble("shipping", order.optDouble("deliveryCharge", 20.0));
-        String amountStr = totalAmount > 0 ? "₹" + (int) totalAmount : (deliveryCharge <= 0 ? "FREE" : "₹" + (int) deliveryCharge);
+        double deliveryCharge = order.optDouble("deliveryCharge", order.optDouble("shipping", 20.0));
+        String amountStr;
+        if (isPorter) {
+            amountStr = deliveryCharge <= 0 ? "FREE" : "₹" + (int) deliveryCharge;
+        } else {
+            amountStr = totalAmount > 0 ? "₹" + (int) totalAmount : (deliveryCharge <= 0 ? "FREE" : "₹" + (int) deliveryCharge);
+        }
+
+        String porterSenderName = order.optString("senderName", customerName).trim();
+        if (porterSenderName.isEmpty()) porterSenderName = customerName;
+        String porterReceiverName = order.optString("receiverName", "").trim();
+        String porterPickupAddr = order.optString("pickupAddress", street).trim();
+        if (porterPickupAddr.isEmpty()) porterPickupAddr = "Pickup Location";
+        String porterDropAddr = order.optString("dropAddress", dropAddress).trim();
+        if (porterDropAddr.isEmpty()) porterDropAddr = "Drop Location";
+        String porterServiceLabel = order.optString("serviceLabel", order.optString("pickupStore", "Parcel & Ride")).trim();
+        if (porterServiceLabel.isEmpty()) porterServiceLabel = "Parcel & Ride";
+        String porterDistanceStr = "";
+        if (order.has("distanceKm") && !order.isNull("distanceKm")) {
+            double distVal = order.optDouble("distanceKm", -1.0);
+            if (distVal >= 0) {
+                porterDistanceStr = String.format(java.util.Locale.US, "%.2f", distVal).replaceAll("\\.?0+$", "") + " km";
+            }
+        }
 
         LinearLayout cardLayout = new LinearLayout(this);
         cardLayout.setOrientation(LinearLayout.VERTICAL);
@@ -261,7 +284,7 @@ public class OrderAlertActivity extends AppCompatActivity {
         bodyLayout.setPadding(dp(18), dp(14), dp(18), dp(18));
 
         TextView chargeLabel = new TextView(this);
-        chargeLabel.setText("NEW ORDER TOTAL");
+        chargeLabel.setText(isPorter ? "DELIVERY CHARGE" : "NEW ORDER TOTAL");
         chargeLabel.setTextColor(Color.parseColor("#6B7280"));
         chargeLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         chargeLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -287,14 +310,18 @@ public class OrderAlertActivity extends AppCompatActivity {
         locLayout.setBackground(locBg);
 
         TextView pickupView = new TextView(this);
-        pickupView.setText("🏪 " + pickupStore);
+        pickupView.setText(isPorter
+                ? "🟢 Pickup · " + porterSenderName + " (" + porterPickupAddr + ")"
+                : "🏪 " + pickupStore);
         pickupView.setTextColor(Color.parseColor("#1F2937"));
         pickupView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         pickupView.setTypeface(Typeface.DEFAULT_BOLD);
         locLayout.addView(pickupView);
 
         TextView dropView = new TextView(this);
-        dropView.setText("📍 " + dropAddress);
+        dropView.setText(isPorter
+                ? "🟢 Drop" + (porterReceiverName.isEmpty() ? "" : " · " + porterReceiverName) + ": " + porterDropAddr + (porterDistanceStr.isEmpty() ? "" : " (" + porterServiceLabel + " • " + porterDistanceStr + ")")
+                : "📍 " + dropAddress);
         dropView.setTextColor(Color.parseColor("#4B5563"));
         dropView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         dropView.setPadding(0, dp(4), 0, 0);
@@ -302,7 +329,8 @@ public class OrderAlertActivity extends AppCompatActivity {
 
         bodyLayout.addView(locLayout);
 
-        // Swipe Button Track: VIEW ORDER 12s
+        // Swipe Button Track: VIEW ORDER 12s / VIEW TRIP 12s
+        final String actionLabelPrefix = isPorter ? "VIEW TRIP  " : "VIEW ORDER  ";
         final FrameLayout swipeTrack = new FrameLayout(this);
         LinearLayout.LayoutParams trackParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -318,7 +346,7 @@ public class OrderAlertActivity extends AppCompatActivity {
         swipeTrack.setBackground(trackBg);
 
         final TextView swipeLabel = new TextView(this);
-        swipeLabel.setText("VIEW ORDER  12s");
+        swipeLabel.setText(actionLabelPrefix + "12s");
         swipeLabel.setTextColor(Color.WHITE);
         swipeLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         swipeLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -357,14 +385,20 @@ public class OrderAlertActivity extends AppCompatActivity {
             stopAlertEffects();
             SharedPreferences prefs = getSharedPreferences("ILYMartPrefs", Context.MODE_PRIVATE);
             boolean isStore = prefs.getBoolean("store_session_active", false);
-            String targetPanel = isStore
-                    ? (finalOrderId != null && !finalOrderId.isEmpty() ? "/my-store?tab=orders&orderId=" + finalOrderId : "/my-store")
-                    : (finalOrderId != null && !finalOrderId.isEmpty() ? "/admin/delivery-order/" + finalOrderId : "/delivery-dashboard");
+            String targetPanel;
+            if (isPorter && !isStore) {
+                targetPanel = (finalOrderId != null && !finalOrderId.isEmpty() ? "/admin/delivery-porter/" + finalOrderId : "/delivery-dashboard");
+            } else {
+                targetPanel = isStore
+                        ? (finalOrderId != null && !finalOrderId.isEmpty() ? "/my-store?tab=orders&orderId=" + finalOrderId : "/my-store")
+                        : (finalOrderId != null && !finalOrderId.isEmpty() ? "/admin/delivery-order/" + finalOrderId : "/delivery-dashboard");
+            }
 
             Intent intent = new Intent(OrderAlertActivity.this, MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             intent.putExtra("open_incoming_order", true);
             intent.putExtra("order_id", finalOrderId);
+            intent.putExtra("is_porter", isPorter);
             intent.putExtra("open_panel_from_floating", true);
             intent.putExtra("target_panel", targetPanel);
             startActivity(intent);
@@ -409,7 +443,7 @@ public class OrderAlertActivity extends AppCompatActivity {
             @Override
             public void onTick(long millisUntilFinished) {
                 int sec = (int) Math.ceil(millisUntilFinished / 1000.0);
-                swipeLabel.setText("VIEW ORDER  " + sec + "s");
+                swipeLabel.setText(actionLabelPrefix + sec + "s");
             }
 
             @Override

@@ -219,6 +219,7 @@ public class MainActivity extends BridgeActivity {
         String orderId = intent.getStringExtra("order_id");
         boolean openPanel = intent.getBooleanExtra("open_panel_from_floating", false);
         String targetPanel = intent.getStringExtra("target_panel");
+        boolean isPorter = intent.getBooleanExtra("is_porter", false) || (targetPanel != null && targetPanel.contains("/admin/delivery-porter"));
 
         if (openIncoming || openPanel || (targetPanel != null && !targetPanel.isEmpty())) {
             if (getBridge() != null && getBridge().getWebView() != null) {
@@ -228,18 +229,31 @@ public class MainActivity extends BridgeActivity {
                 String js = "(function() {" +
                             "  var orderId = '" + safeOrderId + "';" +
                             "  var target = '" + safeTarget + "';" +
+                            "  var isPorter = " + (isPorter ? "true" : "false") + ";" +
                             "  var isStore = (localStorage.getItem('store_session_active') === 'true');" +
                             "  var isDelivery = (localStorage.getItem('delivery_session_active') === 'true' && localStorage.getItem('delivery_boy_logged_out') !== 'true');" +
                             "  if (orderId && orderId !== '') {" +
-                            "    localStorage.setItem('active_delivery_order_id', orderId);" +
-                            "    localStorage.setItem('active_delivery_stay', 'true');" +
-                            "    localStorage.setItem('delivery_session_active', 'true');" +
-                            "    localStorage.removeItem('delivery_boy_logged_out');" +
-                            "    if (!target || target === '' || target === '/delivery-dashboard') {" +
-                            "      target = isStore ? '/my-store?tab=orders&orderId=' + orderId : '/admin/delivery-order/' + orderId;" +
+                            "    if (isPorter && !isStore) {" +
+                            "      localStorage.setItem('active_delivery_porter_id', orderId);" +
+                            "      localStorage.setItem('active_delivery_porter_stay', 'true');" +
+                            "      localStorage.setItem('delivery_session_active', 'true');" +
+                            "      localStorage.removeItem('delivery_boy_logged_out');" +
+                            "      if (!target || target === '' || target === '/delivery-dashboard') {" +
+                            "        target = '/admin/delivery-porter/' + orderId;" +
+                            "      }" +
+                            "      window.__pendingNativePorterId = orderId;" +
+                            "      window.dispatchEvent(new CustomEvent('native:open-porter', { detail: { id: orderId } }));" +
+                            "    } else {" +
+                            "      localStorage.setItem('active_delivery_order_id', orderId);" +
+                            "      localStorage.setItem('active_delivery_stay', 'true');" +
+                            "      localStorage.setItem('delivery_session_active', 'true');" +
+                            "      localStorage.removeItem('delivery_boy_logged_out');" +
+                            "      if (!target || target === '' || target === '/delivery-dashboard') {" +
+                            "        target = isStore ? '/my-store?tab=orders&orderId=' + orderId : '/admin/delivery-order/' + orderId;" +
+                            "      }" +
+                            "      window.__pendingNativeOrderId = orderId;" +
+                            "      window.dispatchEvent(new CustomEvent('native:open-order', { detail: { id: orderId } }));" +
                             "    }" +
-                            "    window.__pendingNativeOrderId = orderId;" +
-                            "    window.dispatchEvent(new CustomEvent('native:open-order', { detail: { id: orderId } }));" +
                             "  } else if (!target || target === '') {" +
                             "    target = isStore ? '/my-store' : (isDelivery ? '/delivery-dashboard' : '');" +
                             "  }" +
@@ -265,6 +279,7 @@ public class MainActivity extends BridgeActivity {
             intent.removeExtra("target_panel");
             intent.removeExtra("open_incoming_order");
             intent.removeExtra("order_id");
+            intent.removeExtra("is_porter");
         }
     }
 

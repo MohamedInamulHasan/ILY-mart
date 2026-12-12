@@ -382,6 +382,8 @@ export const LanguageProvider = ({ children }) => {
         'Accepting...': { en: 'Accepting...', ta: 'ஏற்கப்படுகிறது...' },
         'Decline / Dismiss': { en: 'Decline / Dismiss', ta: 'நிராகரி / மூடு' },
         'Order Alerts': { en: 'Order Alerts', ta: 'ஆர்டர் எச்சரிக்கைகள்' },
+        'Parcel & Ride': { en: 'Parcel & Ride', ta: 'பார்சல் & ரைட்' },
+        'Parcel & Ride Requests': { en: 'Parcel & Ride Requests', ta: 'பார்சல் & ரைட் கோரிக்கைகள்' },
         'Porter-Style Accept Order Popup': { en: 'Porter-Style Accept Order Popup', ta: 'போர்ட்டர் போன்ற ஆர்டர் ஏற்கும் திரை' },
         'Test Porter Alert': { en: 'Test Porter Alert', ta: 'போர்ட்டர் அலர்ட் சோதனை' },
         'Total Bill': { en: 'Total Bill', ta: 'மொத்த பில்' },

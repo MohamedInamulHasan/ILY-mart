@@ -216,9 +216,8 @@ const DeliveryDashboard = () => {
                     if (currentToken) {
                         await setOverlayAuthToken(currentToken);
                     }
-                    const activeOrderId = localStorage.getItem('active_delivery_order_id') || '';
-                    await setOverlayOrdersState({ hasActive: hasAcceptedCard, hasPending: hasPendingOrders, activeOrderId });
-                    await setOverlayHasAcceptedOrder(hasAcceptedCard, activeOrderId);
+                    await setOverlayOrdersState({ hasActive: hasAcceptedCard, hasPending: hasPendingOrders, activeOrderId: acceptedActiveId });
+                    await setOverlayHasAcceptedOrder(hasAcceptedCard, acceptedActiveId);
                     await showFloatingOverlay();
                 }
                 // Open Android Settings so user can turn on Display over other apps
@@ -227,18 +226,30 @@ const DeliveryDashboard = () => {
         }
     };
 
-    // Check if there is an accepted delivery card in the panel (Out for Delivery, Shipped, Accepted)
-    // Only 'Accepted', 'Out for Delivery', and 'Shipped' are accepted cards FOR THIS DELIVERY BOY
-    const hasAcceptedCard = useMemo(() => {
+    // Check if there is an accepted delivery order or active Porter trip for this delivery boy
+    const { hasAcceptedCard, acceptedActiveId } = useMemo(() => {
         const activeOrderId = localStorage.getItem('active_delivery_order_id');
-        if (!activeOrderId) return false;
-        const activeOrder = orders.find(o => String(o._id || o.id) === String(activeOrderId));
-        if (activeOrder) {
-            const s = String(activeOrder.status || '').toLowerCase().trim();
-            return s === 'accepted' || s === 'out for delivery' || s === 'shipped';
+        if (activeOrderId) {
+            const activeOrder = orders.find(o => String(o._id || o.id) === String(activeOrderId));
+            if (activeOrder) {
+                const s = String(activeOrder.status || '').toLowerCase().trim();
+                if (s === 'accepted' || s === 'out for delivery' || s === 'shipped') {
+                    return { hasAcceptedCard: true, acceptedActiveId: activeOrderId };
+                }
+            }
         }
-        return false;
-    }, [orders]);
+        const activePorterId = localStorage.getItem('active_delivery_porter_id');
+        if (activePorterId) {
+            const activePorter = porterRequests.find(p => String(p._id || p.id) === String(activePorterId));
+            if (activePorter) {
+                const s = String(activePorter.status || '').toLowerCase().trim();
+                if (s === 'in progress' || s === 'confirmed') {
+                    return { hasAcceptedCard: true, acceptedActiveId: activePorterId };
+                }
+            }
+        }
+        return { hasAcceptedCard: false, acceptedActiveId: '' };
+    }, [orders, porterRequests]);
 
     // Check if there are pending/processing orders or pending Porter bookings waiting
     const hasPendingOrders = useMemo(() => {
@@ -250,10 +261,9 @@ const DeliveryDashboard = () => {
     // Keep native overlay synced: hide floating icon when no active and no pending orders
     useEffect(() => {
         if (!isNativeAndroid()) return;
-        const activeOrderId = localStorage.getItem('active_delivery_order_id') || '';
-        setOverlayOrdersState({ hasActive: hasAcceptedCard, hasPending: hasPendingOrders, activeOrderId });
-        setOverlayHasAcceptedOrder(hasAcceptedCard, activeOrderId);
-    }, [hasAcceptedCard, hasPendingOrders]);
+        setOverlayOrdersState({ hasActive: hasAcceptedCard, hasPending: hasPendingOrders, activeOrderId: acceptedActiveId });
+        setOverlayHasAcceptedOrder(hasAcceptedCard, acceptedActiveId);
+    }, [hasAcceptedCard, hasPendingOrders, acceptedActiveId]);
 
     // Porter Partner Style Floating Logo: check permission & sync state on mount and whenever user returns from Settings
     const syncOverlayPermissionState = async () => {
@@ -600,6 +610,8 @@ const DeliveryDashboard = () => {
                     setIsLoggingOut(true);
                     localStorage.setItem('delivery_boy_logged_out', 'true');
                     localStorage.removeItem('delivery_session_active');
+                    localStorage.removeItem('active_delivery_porter_id');
+                    localStorage.removeItem('active_delivery_porter_stay');
                     localStorage.setItem('delivery_floating_overlay_enabled', 'false');
                     setIsFloatingEnabled(false);
                     await setOverlayDeliverySessionActive(false);
@@ -727,7 +739,7 @@ const DeliveryDashboard = () => {
                                             </div>
                                             <div className="min-w-0">
                                                 <p className="text-xs font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                                                    {t('New Porter Booking!')} #{String(newPorterAlert._id || newPorterAlert.id || '').slice(-6).toUpperCase()}
+                                                    {t('New Parcel & Ride Booking!')} #{String(newPorterAlert._id || newPorterAlert.id || '').slice(-6).toUpperCase()}
                                                 </p>
                                                 <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
                                                     {t(newPorterAlert.serviceLabel || newPorterAlert.serviceType)} • ₹{newPorterAlert.deliveryCharge ?? 20}

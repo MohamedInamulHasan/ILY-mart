@@ -411,7 +411,7 @@ const Porter = () => {
             setSelectedOption(null);
             fetchMyPorterHistory();
         } catch (err) {
-            const msg = err?.response?.data?.message || t('Failed to submit Porter booking. Please try again.');
+            const msg = err?.response?.data?.message || t('Failed to submit Parcel & Ride booking. Please try again.');
             setFormError(msg);
         } finally {
             setIsSubmitting(false);
@@ -442,7 +442,7 @@ const Porter = () => {
                         </div>
                         <div className="flex flex-col text-center">
                             <h1 className="text-[15px] font-bold text-gray-900 tracking-tight leading-tight">{t(selectedOption.title)}</h1>
-                            <p className="text-[10px] font-semibold text-gray-700 mt-0.5">{t('Porter Booking')}</p>
+                            <p className="text-[10px] font-semibold text-gray-700 mt-0.5">{t('Parcel & Ride Booking')}</p>
                         </div>
                     </div>
                 </div>
@@ -840,7 +840,7 @@ const Porter = () => {
                         </button>
                     </div>
                     <div className="flex flex-col text-center">
-                        <h1 className="text-[15px] font-bold text-gray-900 tracking-tight leading-tight">{t('Porter')}</h1>
+                        <h1 className="text-[15px] font-bold text-gray-900 tracking-tight leading-tight">{t('Parcel & Ride')}</h1>
                         <p className="text-[10px] font-semibold text-gray-700 mt-0.5">{t('Parcel, Pickup & Drop, Ride & Shop')}</p>
                     </div>
                 </div>
@@ -849,7 +849,7 @@ const Porter = () => {
             <div className="pt-[88px] px-4 max-w-2xl mx-auto space-y-6">
                 <div>
                     <h2 className="text-sm font-extrabold text-gray-800 dark:text-gray-200 mb-3 px-0.5">
-                        {t('Choose Porter Service')}
+                        {t('Choose Service')}
                     </h2>
 
                     <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
@@ -1111,7 +1111,7 @@ const Porter = () => {
                                     {t('Booking Confirmed!')}
                                 </h2>
                                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 font-medium">
-                                    {t('Your Porter booking has been placed successfully.')}
+                                    {t('Your Parcel & Ride booking has been placed successfully.')}
                                 </p>
                                 <div className="bg-gray-50 dark:bg-gray-700/50 rounded-2xl p-3 sm:p-3.5 mb-4 sm:mb-5 border border-gray-100 dark:border-gray-600/50">
                                     <p className="text-[10px] text-gray-400 dark:text-gray-500 mb-0.5 tracking-widest uppercase font-bold">{t('Booking ID')}</p>

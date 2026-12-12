@@ -457,7 +457,7 @@ export const sendStaffNewPorterNotification = async (booking) => {
         const bookingId = (booking._id || booking.id || '').toString();
         const shortId = bookingId.slice(-6).toUpperCase();
         const charge = Number(booking.deliveryCharge ?? 20);
-        const serviceLabel = booking.serviceLabel || booking.serviceType || 'Porter';
+        const serviceLabel = booking.serviceLabel || booking.serviceType || 'Parcel & Ride';
 
         const compactOrder = {
             _id: bookingId,
@@ -472,8 +472,13 @@ export const sendStaffNewPorterNotification = async (booking) => {
             deliveryFee: charge,
             deliveryCharge: charge,
             distanceKm: booking.distanceKm ?? null,
+            senderName: booking.senderName || 'Customer',
+            senderMobile: booking.senderMobile || '',
+            receiverName: booking.receiverName || '',
+            receiverMobile: booking.receiverMobile || '',
             customerName: booking.senderName || 'Customer',
             customerPhone: booking.senderMobile || '',
+            pickupAddress: booking.pickupAddress || '',
             street: booking.pickupAddress || '',
             city: 'Ilayangudi',
             dropAddress: booking.dropAddress || '',
@@ -496,7 +501,7 @@ export const sendStaffNewPorterNotification = async (booking) => {
                 porterId: bookingId,
                 isPorter: 'true',
                 type: 'NEW_ORDER',
-                title: `🚚 New Porter Booking! #${shortId}`,
+                title: `🚚 New Parcel & Ride! #${shortId}`,
                 body: `${serviceLabel} • ₹${charge} (${booking.pickupAddress || ''} → ${booking.dropAddress || ''})`,
                 shortId,
                 total: String(charge),
