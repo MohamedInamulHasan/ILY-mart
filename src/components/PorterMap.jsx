@@ -49,7 +49,8 @@ const PorterMap = ({
     onRemovePin,
     onPinDrag,
     onDistanceChange,
-    onBack
+    onBack,
+    heightPct = 44
 }) => {
     const { t } = useLanguage();
     const containerRef = useRef(null);
@@ -125,8 +126,17 @@ const PorterMap = ({
             map.invalidateSize();
         }, 180);
 
+        let resizeObserver = null;
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+            resizeObserver = new ResizeObserver(() => {
+                map.invalidateSize({ animate: false });
+            });
+            resizeObserver.observe(containerRef.current);
+        }
+
         return () => {
             clearTimeout(timer);
+            if (resizeObserver) resizeObserver.disconnect();
             map.remove();
             mapRef.current = null;
             pickupMarkerRef.current = null;
@@ -283,7 +293,10 @@ const PorterMap = ({
     }, [pickupCoords, dropCoords, t]);
 
     return (
-        <div className="relative w-full h-[44dvh] min-h-[250px] shrink-0 bg-gray-100 dark:bg-gray-800 overflow-hidden select-none">
+        <div
+            style={{ height: `${heightPct}%` }}
+            className="relative w-full min-h-[120px] shrink-0 bg-gray-100 dark:bg-gray-800 overflow-hidden select-none"
+        >
             <div ref={containerRef} className="w-full h-full z-0" />
 
             {/* Top Floating Header Overlay - Back Button + KM Distance Pill Only */}

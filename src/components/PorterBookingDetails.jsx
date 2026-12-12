@@ -33,7 +33,7 @@ const getStatusIcon = (status) => {
 const getTimelineSteps = (status) => {
     const steps = [
         { id: 'Pending', label: 'Requested', icon: Package },
-        { id: 'In Progress', id2: 'Confirmed', label: 'In Progress', icon: Truck },
+        { id: 'In Progress', id2: 'Confirmed', label: 'Accepted', icon: Truck },
         { id: 'Completed', label: 'Completed', icon: CheckCircle }
     ];
 
@@ -52,6 +52,7 @@ const PorterBookingDetails = ({ booking, charge, onBack }) => {
 
     const shortId = String(booking._id || booking.id || '000000').slice(-6).toUpperCase();
     const status = booking.status || 'Pending';
+    const displayStatus = (status === 'In Progress' || status === 'Confirmed') ? 'Accepted' : status;
     const isRide = booking.serviceType === 'book_ride';
     const timelineSteps = getTimelineSteps(status);
     const createdDate = booking.createdAt ? new Date(booking.createdAt) : null;
@@ -105,7 +106,7 @@ const PorterBookingDetails = ({ booking, charge, onBack }) => {
                                 status === 'Pending' ? 'text-[#b45309] dark:text-[#fbbf24]' :
                                 'text-[#0284c7] dark:text-[#38bdf8]'
                             }`}>
-                                {t(status)}
+                                {t(displayStatus)}
                             </h2>
                             {createdDate && (
                                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">

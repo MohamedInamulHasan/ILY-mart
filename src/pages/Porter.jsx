@@ -113,10 +113,13 @@ const Porter = () => {
     const receiverNameRef = useRef(null);
     const receiverMobileRef = useRef(null);
     const dropAddressRef = useRef(null);
+    const splitContainerRef = useRef(null);
+    const dragStateRef = useRef({ active: false, startY: 0, startPct: 44, moved: false });
 
     const [selectedOption, setSelectedOption] = useState(null);
     const [selectedBookingDetails, setSelectedBookingDetails] = useState(null);
     const [isCheckoutStep, setIsCheckoutStep] = useState(false);
+    const [mapHeightPct, setMapHeightPct] = useState(44);
     const [pickupCoords, setPickupCoords] = useState(null);
     const [dropCoords, setDropCoords] = useState(null);
     const [roadDistanceKm, setRoadDistanceKm] = useState(null);
@@ -511,10 +514,55 @@ const Porter = () => {
             );
         };
 
+        const startSheetDrag = (clientY) => {
+            dragStateRef.current = {
+                active: true,
+                startY: clientY,
+                startPct: mapHeightPct,
+                moved: false
+            };
+
+            const onMove = (ev) => {
+                if (!dragStateRef.current.active) return;
+                const currentY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+                const containerHeight = splitContainerRef.current?.clientHeight || window.innerHeight || 700;
+                const deltaY = currentY - dragStateRef.current.startY;
+                if (Math.abs(deltaY) > 4) {
+                    dragStateRef.current.moved = true;
+                }
+                const deltaPct = (deltaY / containerHeight) * 100;
+                const nextPct = Math.min(78, Math.max(15, dragStateRef.current.startPct + deltaPct));
+                setMapHeightPct(nextPct);
+                if (ev.cancelable) ev.preventDefault();
+            };
+
+            const onEnd = () => {
+                const wasMoved = dragStateRef.current.moved;
+                dragStateRef.current.active = false;
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onEnd);
+                window.removeEventListener('touchmove', onMove);
+                window.removeEventListener('touchend', onEnd);
+                window.removeEventListener('touchcancel', onEnd);
+
+                // Tap handle cycles between default (44%), expanded form (18%), and low form / full map (74%)
+                if (!wasMoved) {
+                    setMapHeightPct(prev => (prev > 55 ? 44 : prev < 30 ? 74 : 18));
+                }
+            };
+
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onEnd);
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onEnd);
+            window.addEventListener('touchcancel', onEnd);
+        };
+
         return (
-            <div className="h-[100dvh] w-full flex flex-col bg-[#E8EAEF] dark:bg-gray-900 overflow-hidden">
+            <div ref={splitContainerRef} className="h-[100dvh] w-full flex flex-col bg-[#E8EAEF] dark:bg-gray-900 overflow-hidden">
                 {/* Half Page Map */}
                 <PorterMap
+                    heightPct={mapHeightPct}
                     pickupCoords={pickupCoords}
                     dropCoords={dropCoords}
                     onMapClick={handleMapClick}
@@ -523,16 +571,31 @@ const Porter = () => {
                     onDistanceChange={setRoadDistanceKm}
                     onBack={() => {
                         setSelectedOption(null);
+                        setMapHeightPct(44);
                         setFieldErrors({});
                         setPinAlert(null);
                         setFormError('');
                     }}
                 />
 
-                {/* Half Page Form Styled Like My Address Page */}
-                <div className="flex-1 overflow-y-auto rounded-t-3xl -mt-5 relative z-[500] bg-[#E8EAEF] dark:bg-gray-900 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] px-3.5 sm:px-4 pt-3 pb-10">
-                    <div className="max-w-xl mx-auto">
-                        <div className="w-10 h-1 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-3.5" />
+                {/* Draggable Bottom Form Sheet Styled Like My Address Page */}
+                <div className="flex-1 min-h-0 flex flex-col rounded-t-3xl -mt-5 relative z-[500] bg-[#E8EAEF] dark:bg-gray-900 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] overflow-hidden">
+                    {/* Drag Handle Bar */}
+                    <div
+                        onMouseDown={(e) => startSheetDrag(e.clientY)}
+                        onTouchStart={(e) => {
+                            if (e.touches?.[0]) startSheetDrag(e.touches[0].clientY);
+                        }}
+                        role="slider"
+                        aria-label={t('Drag to resize form')}
+                        aria-valuenow={Math.round(100 - mapHeightPct)}
+                        className="w-full pt-3 pb-2.5 flex flex-col items-center justify-center shrink-0 cursor-grab active:cursor-grabbing touch-none select-none"
+                    >
+                        <div className="w-12 h-1.5 bg-gray-300 dark:bg-gray-600 rounded-full" />
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto px-3.5 sm:px-4 pb-10">
+                        <div className="max-w-xl mx-auto">
 
                         <form onSubmit={handleNextToCheckout} noValidate className="space-y-3.5 sm:space-y-4">
                             {/* Sender / Rider Card */}
@@ -699,6 +762,7 @@ const Porter = () => {
                                 </button>
                             </div>
                         </form>
+                        </div>
                     </div>
                 </div>
 
@@ -873,7 +937,9 @@ const Porter = () => {
                                                     <div className="flex items-center gap-2 flex-shrink-0">
                                                         <div className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] md:text-xs font-bold shadow-xs select-none ${statusBadgeColor}`}>
                                                             {renderBadgeIcon()}
-                                                            <span className="font-bold text-white">{t(status)}</span>
+                                                            <span className="font-bold text-white">
+                                                                {(status === 'In Progress' || status === 'Confirmed') ? t('Accepted') : t(status)}
+                                                            </span>
                                                         </div>
                                                     </div>
                                                 </div>

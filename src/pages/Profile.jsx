@@ -630,7 +630,6 @@ const Profile = () => {
                               to="/services"
                               icon={<Wrench size={17} strokeWidth={2} />}
                               title={t('Services')}
-                              subtitle={t('Electrician, plumber, AC repair & home services')}
                           />
                           <div className="h-[1px] w-[calc(100%-4rem)] ml-auto bg-gray-200/60 dark:bg-gray-700/60 mr-3.5"></div>
 
@@ -638,7 +637,6 @@ const Profile = () => {
                               to="/porter"
                               icon={<Truck size={17} strokeWidth={2} />}
                               title={t('Porter')}
-                              subtitle={t('Send parcel, pickup & drop, ride & shop delivery')}
                           />
                      </div>
                 </div>
