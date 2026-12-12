@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
     ArrowLeft,
@@ -99,7 +100,14 @@ const CashOnDeliveryIcon = () => (
 const Porter = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
+
+    const senderNameRef = useRef(null);
+    const senderMobileRef = useRef(null);
+    const pickupAddressRef = useRef(null);
+    const receiverNameRef = useRef(null);
+    const receiverMobileRef = useRef(null);
+    const dropAddressRef = useRef(null);
 
     const [selectedOption, setSelectedOption] = useState(null);
     const [isCheckoutStep, setIsCheckoutStep] = useState(false);
@@ -117,6 +125,8 @@ const Porter = () => {
         notes: ''
     });
 
+    const [fieldErrors, setFieldErrors] = useState({});
+    const [pinAlert, setPinAlert] = useState(null); // null | 'pickup' | 'drop'
     const [formError, setFormError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submittedBooking, setSubmittedBooking] = useState(null);
@@ -143,6 +153,11 @@ const Porter = () => {
     }, [fetchMyPorterHistory]);
 
     useEffect(() => {
+        if (pinAlert) {
+            return registerModalBackHandler(() => {
+                setPinAlert(null);
+            });
+        }
         if (submittedBooking) {
             return registerModalBackHandler(() => {
                 setSubmittedBooking(null);
@@ -159,10 +174,12 @@ const Porter = () => {
         if (selectedOption) {
             return registerModalBackHandler(() => {
                 setSelectedOption(null);
+                setFieldErrors({});
+                setPinAlert(null);
                 setFormError('');
             });
         }
-    }, [selectedOption, isCheckoutStep, submittedBooking]);
+    }, [selectedOption, isCheckoutStep, submittedBooking, pinAlert]);
 
     const handleSelectOption = (option) => {
         const defaults = parseSavedUserDefaults(user);
@@ -171,6 +188,8 @@ const Porter = () => {
         setPickupCoords(null);
         setDropCoords(null);
         setRoadDistanceKm(null);
+        setFieldErrors({});
+        setPinAlert(null);
         setFormError('');
         setFormData({
             senderName: defaults.name,
@@ -226,45 +245,43 @@ const Porter = () => {
     const handleNextToCheckout = (e) => {
         e.preventDefault();
         setFormError('');
-
-        if (!pickupCoords) {
-            setFormError(t('Please pin Pickup location on the map'));
-            return;
-        }
-        if (!dropCoords) {
-            setFormError(t('Please pin Drop location on the map'));
-            return;
-        }
+        setPinAlert(null);
 
         const cleanSenderMobile = formData.senderMobile.replace(/\D/g, '').slice(-10);
         const cleanReceiverMobile = formData.receiverMobile.replace(/\D/g, '').slice(-10);
 
-        if (!formData.senderName.trim()) {
-            setFormError(t('Please enter name'));
-            return;
-        }
-        if (cleanSenderMobile.length !== 10) {
-            setFormError(t('Please enter a valid 10-digit mobile number'));
-            return;
-        }
-        if (!formData.pickupAddress.trim()) {
-            setFormError(t('Please enter pickup address'));
-            return;
-        }
+        // 1. Check all form fields FIRST (My Address style inline tooltips)
+        const errors = {};
+        if (!formData.senderName.trim()) errors.senderName = true;
+        if (cleanSenderMobile.length !== 10) errors.senderMobile = true;
+        if (!formData.pickupAddress.trim()) errors.pickupAddress = true;
 
         if (!isRideMode) {
-            if (!formData.receiverName.trim()) {
-                setFormError(t('Please enter receiver name'));
-                return;
-            }
-            if (cleanReceiverMobile.length !== 10) {
-                setFormError(t('Please enter a valid 10-digit receiver mobile number'));
-                return;
-            }
+            if (!formData.receiverName.trim()) errors.receiverName = true;
+            if (cleanReceiverMobile.length !== 10) errors.receiverMobile = true;
+        }
+        if (!formData.dropAddress.trim()) errors.dropAddress = true;
+
+        if (Object.keys(errors).length > 0) {
+            setFieldErrors(errors);
+            if (errors.senderName) senderNameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            else if (errors.senderMobile) senderMobileRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            else if (errors.pickupAddress) pickupAddressRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            else if (errors.receiverName) receiverNameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            else if (errors.receiverMobile) receiverMobileRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            else if (errors.dropAddress) dropAddressRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
         }
 
-        if (!formData.dropAddress.trim()) {
-            setFormError(isRideMode ? t('Please enter drop address') : t('Please enter receiver address'));
+        setFieldErrors({});
+
+        // 2. Next check Pickup & Drop pins on the map (My Address alert modal style)
+        if (!pickupCoords) {
+            setPinAlert('pickup');
+            return;
+        }
+        if (!dropCoords) {
+            setPinAlert('drop');
             return;
         }
 
@@ -562,6 +579,17 @@ const Porter = () => {
 
     // 3. Half Page Map + Half Page Form (My Address Page Design) with Next Button
     if (selectedOption) {
+        const renderFieldError = (show, msg) => {
+            if (!show) return null;
+            return (
+                <div className="relative mt-2 bg-white dark:bg-gray-850 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-gray-800 dark:text-gray-200 text-[13px] font-normal flex items-center gap-2.5 w-fit shadow-md z-10">
+                    <div className="absolute -top-[5px] left-4 w-2 h-2 bg-white dark:bg-gray-855 border-t border-l border-gray-300 dark:border-gray-600 rotate-45 transform"></div>
+                    <div className="w-5 h-5 rounded bg-[#F59E0B] text-white flex items-center justify-center text-[12px] font-black flex-shrink-0">!</div>
+                    <span>{msg || (language === 'ta' ? 'தயவுசெய்து இந்த புலத்தை நிரப்பவும்.' : 'Please fill out this field.')}</span>
+                </div>
+            );
+        };
+
         return (
             <div className="h-[100dvh] w-full flex flex-col bg-[#E8EAEF] dark:bg-gray-900 overflow-hidden">
                 {/* Half Page Map */}
@@ -574,6 +602,8 @@ const Porter = () => {
                     onDistanceChange={setRoadDistanceKm}
                     onBack={() => {
                         setSelectedOption(null);
+                        setFieldErrors({});
+                        setPinAlert(null);
                         setFormError('');
                     }}
                 />
@@ -584,12 +614,6 @@ const Porter = () => {
                         <div className="w-10 h-1 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mb-3.5" />
 
                         <form onSubmit={handleNextToCheckout} noValidate className="space-y-3.5 sm:space-y-4">
-                            {formError && (
-                                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-100 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300">
-                                    {formError}
-                                </div>
-                            )}
-
                             {/* Sender / Rider Card */}
                             <div className="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 space-y-4">
                                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">
@@ -601,15 +625,17 @@ const Porter = () => {
                                         {t('Name')}
                                     </label>
                                     <input
+                                        ref={senderNameRef}
                                         type="text"
                                         value={formData.senderName}
                                         onChange={(e) => {
                                             setFormData({ ...formData, senderName: e.target.value });
-                                            if (formError) setFormError('');
+                                            if (fieldErrors.senderName) setFieldErrors(p => ({ ...p, senderName: false }));
                                         }}
                                         placeholder={t('Enter full name')}
                                         className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm shadow-none"
                                     />
+                                    {renderFieldError(fieldErrors.senderName)}
                                 </div>
 
                                 <div>
@@ -617,17 +643,22 @@ const Porter = () => {
                                         {t('Mobile Number')}
                                     </label>
                                     <input
+                                        ref={senderMobileRef}
                                         type="tel"
                                         inputMode="numeric"
                                         maxLength={10}
                                         value={formData.senderMobile}
                                         onChange={(e) => {
                                             setFormData({ ...formData, senderMobile: e.target.value.replace(/\D/g, '').slice(0, 10) });
-                                            if (formError) setFormError('');
+                                            if (fieldErrors.senderMobile) setFieldErrors(p => ({ ...p, senderMobile: false }));
                                         }}
                                         placeholder={t('Enter 10-digit mobile number')}
                                         className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm shadow-none"
                                     />
+                                    {renderFieldError(
+                                        fieldErrors.senderMobile,
+                                        formData.senderMobile ? t('Please enter a valid 10-digit mobile number') : null
+                                    )}
                                 </div>
 
                                 <div>
@@ -635,15 +666,17 @@ const Porter = () => {
                                         {isRideMode ? t('Pickup Address') : t('Address')}
                                     </label>
                                     <textarea
+                                        ref={pickupAddressRef}
                                         rows={2}
                                         value={formData.pickupAddress}
                                         onChange={(e) => {
                                             setFormData({ ...formData, pickupAddress: e.target.value });
-                                            if (formError) setFormError('');
+                                            if (fieldErrors.pickupAddress) setFieldErrors(p => ({ ...p, pickupAddress: false }));
                                         }}
                                         placeholder={t('House no, Flat, Street name, Landmark')}
                                         className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm resize-none shadow-none"
                                     />
+                                    {renderFieldError(fieldErrors.pickupAddress)}
                                 </div>
 
                                 {isRideMode && (
@@ -652,15 +685,17 @@ const Porter = () => {
                                             {t('Drop Address')}
                                         </label>
                                         <textarea
+                                            ref={dropAddressRef}
                                             rows={2}
                                             value={formData.dropAddress}
                                             onChange={(e) => {
                                                 setFormData({ ...formData, dropAddress: e.target.value });
-                                                if (formError) setFormError('');
+                                                if (fieldErrors.dropAddress) setFieldErrors(p => ({ ...p, dropAddress: false }));
                                             }}
                                             placeholder={t('Enter drop location address')}
                                             className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm resize-none shadow-none"
                                         />
+                                        {renderFieldError(fieldErrors.dropAddress)}
                                     </div>
                                 )}
                             </div>
@@ -677,15 +712,17 @@ const Porter = () => {
                                             {t('Receiver Name')}
                                         </label>
                                         <input
+                                            ref={receiverNameRef}
                                             type="text"
                                             value={formData.receiverName}
                                             onChange={(e) => {
                                                 setFormData({ ...formData, receiverName: e.target.value });
-                                                if (formError) setFormError('');
+                                                if (fieldErrors.receiverName) setFieldErrors(p => ({ ...p, receiverName: false }));
                                             }}
                                             placeholder={t('Enter receiver name')}
                                             className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm shadow-none"
                                         />
+                                        {renderFieldError(fieldErrors.receiverName)}
                                     </div>
 
                                     <div>
@@ -693,17 +730,22 @@ const Porter = () => {
                                             {t('Receiver Mobile')}
                                         </label>
                                         <input
+                                            ref={receiverMobileRef}
                                             type="tel"
                                             inputMode="numeric"
                                             maxLength={10}
                                             value={formData.receiverMobile}
                                             onChange={(e) => {
                                                 setFormData({ ...formData, receiverMobile: e.target.value.replace(/\D/g, '').slice(0, 10) });
-                                                if (formError) setFormError('');
+                                                if (fieldErrors.receiverMobile) setFieldErrors(p => ({ ...p, receiverMobile: false }));
                                             }}
                                             placeholder={t('Enter 10-digit receiver mobile')}
                                             className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm shadow-none"
                                         />
+                                        {renderFieldError(
+                                            fieldErrors.receiverMobile,
+                                            formData.receiverMobile ? t('Please enter a valid 10-digit mobile number') : null
+                                        )}
                                     </div>
 
                                     <div>
@@ -711,15 +753,17 @@ const Porter = () => {
                                             {t('Receiver Address')}
                                         </label>
                                         <textarea
+                                            ref={dropAddressRef}
                                             rows={2}
                                             value={formData.dropAddress}
                                             onChange={(e) => {
                                                 setFormData({ ...formData, dropAddress: e.target.value });
-                                                if (formError) setFormError('');
+                                                if (fieldErrors.dropAddress) setFieldErrors(p => ({ ...p, dropAddress: false }));
                                             }}
                                             placeholder={t('House no, Flat, Street name, Landmark')}
                                             className="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white rounded-xl focus:ring-0 focus:border-[#2E5A2E] outline-none transition-all text-sm resize-none shadow-none"
                                         />
+                                        {renderFieldError(fieldErrors.dropAddress)}
                                     </div>
                                 </div>
                             )}
@@ -736,6 +780,47 @@ const Porter = () => {
                         </form>
                     </div>
                 </div>
+
+                {/* My Address Style Map Pin Alert Modal */}
+                <AnimatePresence>
+                    {pinAlert && (
+                        <div className="fixed inset-0 z-[99998] flex items-end sm:items-center justify-center p-4 pb-6">
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                className="absolute inset-0 bg-black/50"
+                                onClick={() => setPinAlert(null)}
+                            />
+                            <motion.div
+                                initial={{ y: 60, opacity: 0, scale: 0.95 }}
+                                animate={{ y: 0, opacity: 1, scale: 1 }}
+                                exit={{ y: 60, opacity: 0, scale: 0.95 }}
+                                transition={{ type: 'spring', damping: 20, stiffness: 300 }}
+                                className="relative bg-white dark:bg-gray-900 w-full max-w-sm rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-800 p-6 text-center z-10"
+                            >
+                                <div className="w-16 h-16 rounded-2xl bg-red-50 dark:bg-red-900/30 flex items-center justify-center mx-auto mb-4">
+                                    <MapPin size={30} className="text-red-500" />
+                                </div>
+                                <h3 className="text-base font-bold text-gray-900 dark:text-white mb-1.5">
+                                    {pinAlert === 'pickup' ? t('Pin Pickup Location') : t('Pin Drop Location')}
+                                </h3>
+                                <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
+                                    {pinAlert === 'pickup'
+                                        ? t('Please tap on the map above to pin your Pickup location first.')
+                                        : t('Please tap on the map above to pin your Drop location.')}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => setPinAlert(null)}
+                                    className="w-full py-3 bg-black text-white font-bold rounded-full text-sm active:scale-95 transition-transform"
+                                >
+                                    {t('OK')}
+                                </button>
+                            </motion.div>
+                        </div>
+                    )}
+                </AnimatePresence>
             </div>
         );
     }
