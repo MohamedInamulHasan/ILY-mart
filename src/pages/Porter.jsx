@@ -462,45 +462,45 @@ const Porter = () => {
 
                             <div className="flex-1 min-w-0 flex flex-col justify-between space-y-4">
                                 {/* Top: Sender / Pickup Details */}
-                                <div className="space-y-0.5">
-                                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
                                         {isRideMode ? t('Pickup') : t('Sender Details')}
                                     </p>
-                                    <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">{formData.senderName}</p>
-                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{formData.senderMobile}</p>
-                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{formData.pickupAddress}</p>
+                                    <p className="text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight">{formData.senderName}</p>
+                                    <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400">{formData.senderMobile}</p>
+                                    <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{formData.pickupAddress}</p>
                                     {pickupPinUrl && (
                                         <button
                                             type="button"
                                             onClick={() => openExternalLink(pickupPinUrl)}
-                                            className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
+                                            className="inline-flex items-center gap-1 text-[13px] font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
                                         >
                                             <span>{t('Pickup Pin')}</span>
-                                            <ExternalLink size={11} />
+                                            <ExternalLink size={12} />
                                         </button>
                                     )}
                                 </div>
 
                                 {/* Bottom: Receiver / Drop Details */}
-                                <div className="space-y-0.5">
-                                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
                                         {isRideMode ? t('Drop') : t('Receiver Details')}
                                     </p>
                                     {!isRideMode && (
                                         <>
-                                            <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">{formData.receiverName}</p>
-                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{formData.receiverMobile}</p>
+                                            <p className="text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight">{formData.receiverName}</p>
+                                            <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400">{formData.receiverMobile}</p>
                                         </>
                                     )}
-                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{formData.dropAddress}</p>
+                                    <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{formData.dropAddress}</p>
                                     {dropPinUrl && (
                                         <button
                                             type="button"
                                             onClick={() => openExternalLink(dropPinUrl)}
-                                            className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
+                                            className="inline-flex items-center gap-1 text-[13px] font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
                                         >
                                             <span>{t('Drop Pin')}</span>
-                                            <ExternalLink size={11} />
+                                            <ExternalLink size={12} />
                                         </button>
                                     )}
                                 </div>
@@ -923,49 +923,49 @@ const Porter = () => {
                                                         <div className="w-[2px] flex-1 bg-gray-300 dark:bg-gray-600 my-1.5 min-h-[40px]" />
                                                         <div className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-100 dark:ring-red-950/80 shrink-0" />
                                                     </div>
-                                                    <div className="flex-1 min-w-0 space-y-3.5">
-                                                        <div className="space-y-0.5">
-                                                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                                    <div className="flex-1 min-w-0 space-y-4">
+                                                        <div className="space-y-1">
+                                                            <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
                                                                 {isRide ? t('Pickup') : t('Sender Details')}
                                                             </p>
-                                                            <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{reqItem.senderName}</p>
+                                                            <p className="text-[15.5px] font-bold text-gray-900 dark:text-white truncate">{reqItem.senderName}</p>
                                                             {reqItem.senderMobile && (
-                                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{reqItem.senderMobile}</p>
+                                                                <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400">{reqItem.senderMobile}</p>
                                                             )}
-                                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.pickupAddress}</p>
+                                                            <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.pickupAddress}</p>
                                                             {reqItem.pickupMapUrl && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => openExternalLink(reqItem.pickupMapUrl)}
-                                                                    className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
+                                                                    className="inline-flex items-center gap-1 text-[13px] font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
                                                                 >
                                                                     <span>{t('Pickup Pin')}</span>
-                                                                    <ExternalLink size={11} />
+                                                                    <ExternalLink size={12} />
                                                                 </button>
                                                             )}
                                                         </div>
 
-                                                        <div className="space-y-0.5">
-                                                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                                        <div className="space-y-1">
+                                                            <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
                                                                 {isRide ? t('Drop') : t('Receiver Details')}
                                                             </p>
                                                             {!isRide && reqItem.receiverName && (
                                                                 <>
-                                                                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{reqItem.receiverName}</p>
+                                                                    <p className="text-[15.5px] font-bold text-gray-900 dark:text-white truncate">{reqItem.receiverName}</p>
                                                                     {reqItem.receiverMobile && (
-                                                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{reqItem.receiverMobile}</p>
+                                                                        <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400">{reqItem.receiverMobile}</p>
                                                                     )}
                                                                 </>
                                                             )}
-                                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.dropAddress}</p>
+                                                            <p className="text-[13.5px] font-medium text-gray-500 dark:text-gray-400 break-words leading-snug">{reqItem.dropAddress}</p>
                                                             {reqItem.dropMapUrl && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => openExternalLink(reqItem.dropMapUrl)}
-                                                                    className="inline-flex items-center gap-1 text-xs font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
+                                                                    className="inline-flex items-center gap-1 text-[13px] font-bold text-[#228B22] dark:text-[#7CA90E] pt-0.5 hover:underline"
                                                                 >
                                                                     <span>{t('Drop Pin')}</span>
-                                                                    <ExternalLink size={11} />
+                                                                    <ExternalLink size={12} />
                                                                 </button>
                                                             )}
                                                         </div>
