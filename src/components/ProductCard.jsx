@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { API_BASE_URL } from '../utils/api';
-import { isStoreOpen, getStoreName, isProductScheduled, getProductTimeLabel, formatProductPriceDisplay } from '../utils/storeHelpers';
+import { isStoreOpen, getStoreName, isProductScheduled, getProductTimeLabel } from '../utils/storeHelpers';
 
 import { useData } from '../context/DataContext';
 import { renderBilingualTitle } from '../utils/titleHelpers';

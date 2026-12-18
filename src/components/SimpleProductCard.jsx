@@ -8,7 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useData } from '../context/DataContext';
 import { renderBilingualTitle } from '../utils/titleHelpers';
 import { API_BASE_URL } from '../utils/api';
-import { isStoreOpen, isProductScheduled, getProductTimeLabel, formatProductPriceDisplay } from '../utils/storeHelpers';
+import { isStoreOpen, isProductScheduled, getProductTimeLabel } from '../utils/storeHelpers';
 import { isCategoryPreview } from '../utils/categoryHelpers';
 import { useCategories } from '../hooks/queries/useCategories';
 import { useState, useEffect } from 'react';
@@ -225,7 +225,26 @@ const SimpleProductCard = ({ product, isFastPurchase, stores: propStores, showSa
 
                     <div className="flex items-center justify-between mt-auto w-full pt-1.5 border-t border-gray-50 dark:border-gray-700/50">
                         <span className="inline-flex items-center justify-center px-2.5 py-1 sm:py-1.5 rounded-[4px] bg-gradient-to-b from-[#16A34A] to-[#0D7A31] text-white font-black text-xs sm:text-sm shadow-[0_2.5px_0_#064e1d] border-t border-white/35 tracking-tight select-none leading-none">
-                            {formatProductPriceDisplay(product)}
+                            {(() => {
+                                if (product.minPrice !== undefined && product.maxPrice !== undefined) {
+                                    if (Number(product.minPrice) === Number(product.maxPrice)) {
+                                        return `₹${Number(product.minPrice).toFixed(0)}`;
+                                    }
+                                    return `₹${Number(product.minPrice).toFixed(0)} - ₹${Number(product.maxPrice).toFixed(0)}`;
+                                }
+                                if (product.variants && product.variants.length > 0) {
+                                    const prices = product.variants.map(v => v.price).filter(p => p !== undefined);
+                                    if (prices.length > 0) {
+                                        const min = Math.min(...prices);
+                                        const max = Math.max(...prices);
+                                        if (min !== max) {
+                                            return `₹${min.toFixed(0)} - ₹${max.toFixed(0)}`;
+                                        }
+                                        return `₹${min.toFixed(0)}`;
+                                    }
+                                }
+                                return `₹${Number(product.price || 0).toFixed(0)}`;
+                            })()}
                         </span>
 
                     {/* Fake Add Button */}

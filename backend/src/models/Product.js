@@ -15,11 +15,6 @@ const productSchema = new mongoose.Schema({
         required: [true, 'Please add a product price'],
         min: 0
     },
-    maxPrice: {
-        type: Number,
-        default: null,
-        min: 0
-    },
     category: {
         type: String,
         required: [true, 'Please add a product category'],

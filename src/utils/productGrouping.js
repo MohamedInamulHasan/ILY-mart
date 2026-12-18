@@ -84,12 +84,7 @@ export const groupProducts = (productList, stores = [], options = {}) => {
             const groupTitle = `${bracketText ? `${baseName} (${bracketText})` : baseName}${firstCurlyTag ? ` ${firstCurlyTag}` : ''}`.trim();
 
             // 3. Construct Group Object
-            const prices = group.map(p => Number(p.price || 0));
-            const maxPrices = group.map(p => {
-                const pMin = Number(p.price || 0);
-                const pMax = Number(p.maxPrice);
-                return !isNaN(pMax) && pMax > pMin ? pMax : pMin;
-            });
+            const prices = group.map(p => Number(p.price));
             result.push({
                 ...displayProduct,
                 title: groupTitle,
@@ -97,7 +92,7 @@ export const groupProducts = (productList, stores = [], options = {}) => {
                 variantExtraCount: group.length - 1,
                 anyStoreOpen: anyStoreOpen,
                 minPrice: Math.min(...prices),
-                maxPrice: Math.max(...maxPrices),
+                maxPrice: Math.max(...prices),
                 isGold: group.some(p => p.isGold === true || p.deliveryCharge === 0 || p.isFreeDelivery === true || p.freeDelivery === true),
                 _id: `group-${displayProduct._id || displayProduct.id}`,
                 id: `group-${displayProduct._id || displayProduct.id}`,

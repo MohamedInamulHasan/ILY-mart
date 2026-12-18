@@ -5,7 +5,7 @@ import { API_BASE_URL, apiService } from '../../utils/api';
 import { openExternalLink } from '../../utils/linkHelper';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { isStoreOpen, formatTime12h, isProductScheduled, parseProductPriceInput, formatProductPriceInput, formatProductPriceDisplay } from '../../utils/storeHelpers';
+import { isStoreOpen, formatTime12h, isProductScheduled } from '../../utils/storeHelpers';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Store,
@@ -706,7 +706,7 @@ const StoreManagement = ({
 
         setProductForm({
             title: product.title,
-            price: formatProductPriceInput(product),
+            price: product.price,
             category: canonicalCat,
             subcategory: cleanSubs,
             description: product.description,
@@ -852,19 +852,12 @@ const StoreManagement = ({
             }
         }
 
-        const parsedPrice = parseProductPriceInput(productForm.price);
-        if (!parsedPrice.valid) {
-            alert(t('Please enter a valid price (e.g., 50 or 55 - 60)'));
-            return;
-        }
-
         const productData = {
             title: productForm.title,
             description: updatedDescription || productForm.description,
             category: canonicalCat,
             subcategory: cleanSubcategories,
-            price: parsedPrice.price,
-            maxPrice: parsedPrice.maxPrice,
+            price: parseFloat(productForm.price),
             storeId: (selectedStore?.id === 'none' || !selectedStore) ? null : (selectedStore._id || selectedStore.id),
             image: productForm.image || imagesArray[0],
             images: imagesArray,
@@ -934,7 +927,7 @@ const StoreManagement = ({
                 ? p.subcategory.some(s => String(s).toLowerCase().includes(query))
                 : String(p.subcategory || '').toLowerCase().includes(query);
             const descMatch = (p.description || '').toLowerCase().includes(query);
-            const priceMatch = String(p.price || '').includes(query) || String(p.maxPrice || '').includes(query);
+            const priceMatch = String(p.price || '').includes(query);
             return titleMatch || catMatch || subMatch || descMatch || priceMatch;
         });
 
@@ -1192,16 +1185,6 @@ const StoreManagement = ({
                     })()}
                 </td>
                 <td className="p-4 font-medium text-gray-900 dark:text-white whitespace-nowrap">
-                    {product.maxPrice != null && Number(product.maxPrice) > Number(product.price) ? (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); handleEditProduct(product); }}
-                            className="inline-flex items-center px-2.5 py-1 rounded-lg bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 font-bold text-xs text-[#2E5A2E] dark:text-[#CBF9B2] hover:opacity-80 cursor-pointer"
-                            title={t('Click to edit price range')}
-                        >
-                            {formatProductPriceDisplay(product)}
-                        </button>
-                    ) : (
                     <div className="inline-flex items-center gap-1 bg-gray-50 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 rounded-xl px-1.5 py-1 shadow-2xs">
                         {/* Left Triangle: Decrease */}
                         <button
@@ -1250,7 +1233,6 @@ const StoreManagement = ({
                             </svg>
                         </button>
                     </div>
-                    )}
                 </td>
                 <td className="p-4">
                     <button
@@ -2246,16 +2228,15 @@ const StoreManagement = ({
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('Price')}</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Price ($)</label>
                                 <input
-                                    type="text"
+                                    type="number"
                                     value={productForm.price}
                                     onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
                                     className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-[#2E5A2E] outline-none"
-                                    placeholder="e.g., 50 or 55 - 60"
+                                    placeholder="0.00"
                                     required
                                 />
-                                <p className="text-xs text-gray-400 dark:text-gray-400 mt-1">{t('Enter fixed price (e.g., 50) or range (e.g., 55 - 60)')}</p>
                             </div>
 
                             <div>
