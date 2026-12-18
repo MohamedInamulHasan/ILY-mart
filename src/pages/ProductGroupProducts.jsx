@@ -4,11 +4,11 @@ import { useProducts } from '../hooks/queries/useProducts';
 import { useLanguage } from '../context/LanguageContext';
 import { safeNavigateBack, safeNavigateBackFromGroup } from '../utils/useBackButton';
 import { useData } from '../context/DataContext';
-import { useCart } from '../context/CartContext';
+// cart removed from header
 import SimpleProductCard from '../components/SimpleProductCard';
 import ProductCard from '../components/ProductCard';
 import PullToRefreshLayout from '../components/PullToRefreshLayout';
-import { ArrowLeft, ShoppingCart, Zap } from 'lucide-react';
+import { ArrowLeft, Zap } from 'lucide-react';
 import { isStoreOpen, isProductScheduled } from '../utils/storeHelpers';
 import { safeDecodeURIComponent } from '../utils/categoryHelpers';
 import { useStores } from '../hooks/queries/useStores';
@@ -20,8 +20,8 @@ const ProductGroupProducts = () => {
     const location = useLocation();
     const [searchParams] = useSearchParams();
     const { fastMode, toggleFastMode } = useData();
-    const { cartItems } = useCart();
-    const cartCount = cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0);
+    // cart removed from header
+    // cartCount removed from header
 
     // Fetch stores for status check
     const { data: rawStores = [] } = useStores();
@@ -151,17 +151,7 @@ const ProductGroupProducts = () => {
 
                             {/* Cart icon */}
                             <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                                <Link
-                                    to="/cart"
-                                    className="w-[38px] h-[38px] flex items-center justify-center bg-white dark:bg-white/80 rounded-full text-gray-900 transition-transform active:scale-95 shadow-sm border border-gray-100/50 relative"
-                                >
-                                    <ShoppingCart size={19} className="text-[#2E5A2E]" />
-                                    {cartCount > 0 && (
-                                        <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold h-[18px] w-[18px] rounded-full flex items-center justify-center shadow-sm border-2 border-white dark:border-gray-800">
-                                            {cartCount}
-                                        </span>
-                                    )}
-                                </Link>
+                                <div className="w-[38px] h-[38px]" />
                             </div>
 
                         </div>

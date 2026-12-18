@@ -52,30 +52,28 @@ const StoreIcon = ({ isActive, activeColor = 'white', size = 23 }) => (
     </svg>
 );
 
-const OrdersIcon = ({ isActive, activeColor = 'white', size = 23 }) => (
+const CartIcon = ({ isActive, activeColor = 'white', size = 23 }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path 
-            d="M5 5C5 3.89543 5.89543 3 7 3H17C18.1046 3 19 3.89543 19 5V19C19 20.1046 18.1046 21 17 21H7C5.89543 21 5 20.1046 5 19V5Z" 
-            stroke={isActive ? activeColor : "currentColor"} 
-            strokeWidth="1.5" 
+        <path
+            d="M3.5 4.5H5.5L7.6 14.2C7.8 15.1 8.6 15.7 9.5 15.7H17.6C18.5 15.7 19.3 15.1 19.5 14.2L20.8 8H6.3"
+            stroke={isActive ? activeColor : "currentColor"}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
         />
-        <path 
-            d="M8.5 8H15.5" 
-            stroke={isActive ? activeColor : "currentColor"} 
-            strokeWidth="1.5" 
-            strokeLinecap="round" 
+        <circle
+            cx="9.5"
+            cy="19"
+            r="1.3"
+            stroke={isActive ? activeColor : "currentColor"}
+            strokeWidth="1.5"
         />
-        <path 
-            d="M8.5 12H15.5" 
-            stroke={isActive ? activeColor : "currentColor"} 
-            strokeWidth="1.5" 
-            strokeLinecap="round" 
-        />
-        <path 
-            d="M8.5 16H12.5" 
-            stroke={isActive ? activeColor : "currentColor"} 
-            strokeWidth="1.5" 
-            strokeLinecap="round" 
+        <circle
+            cx="17.5"
+            cy="19"
+            r="1.3"
+            stroke={isActive ? activeColor : "currentColor"}
+            strokeWidth="1.5"
         />
     </svg>
 );
@@ -126,7 +124,7 @@ const MobileFooter = () => {
     const navItems = [
         { path: '/', icon: HomeIcon, label: 'Home' },
         { path: '/store', icon: StoreIcon, label: 'Store' },
-        { path: '/orders', icon: OrdersIcon, label: 'Orders' },
+        { path: '/cart', icon: CartIcon, label: 'Cart' },
         { path: '/profile', icon: ProfileIcon, label: 'Profile' },
     ];
 
@@ -137,7 +135,7 @@ const MobileFooter = () => {
         return null; // Delivery boy has no access to customer navigation footer while in active delivery session
     }
 
-    const allowedFooterRoutes = ['/', '/store', '/orders', '/profile', '/categories'];
+    const allowedFooterRoutes = ['/', '/store', '/cart', '/profile', '/categories'];
     const isAllowedRoute = (pathname) => allowedFooterRoutes.includes(pathname) || pathname.startsWith('/category/') || pathname.startsWith('/main-category');
     if (!isAllowedRoute(location.pathname) || isKeyboardOpen) {
         return null;
@@ -184,12 +182,22 @@ const MobileFooter = () => {
                                     />
                                     <div className="relative z-10 flex items-center justify-center text-white dark:text-gray-900">
                                         <item.icon isActive={true} activeColor={activeIconColor} size={28} />
+                                        {item.path === '/cart' && cartCount > 0 && (
+                                            <span className="absolute -top-1 -right-2 bg-red-500 text-white text-[9px] font-bold h-4 min-w-[16px] px-1 rounded-full flex items-center justify-center shadow-sm border border-white dark:border-gray-900">
+                                                {cartCount}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                             ) : (
                                 <div className="flex flex-col items-center justify-center text-black dark:text-white select-none">
-                                    <div className="w-6 h-6 sm:w-6.5 sm:h-6.5 flex items-center justify-center">
+                                    <div className="relative w-6 h-6 sm:w-6.5 sm:h-6.5 flex items-center justify-center">
                                         <item.icon isActive={false} activeColor={activeIconColor} size={23} />
+                                        {item.path === '/cart' && cartCount > 0 && (
+                                            <span className="absolute -top-1 -right-2 bg-red-500 text-white text-[9px] font-bold h-4 min-w-[16px] px-1 rounded-full flex items-center justify-center shadow-sm border border-white dark:border-gray-900">
+                                                {cartCount}
+                                            </span>
+                                        )}
                                     </div>
                                     <span 
                                         className="text-[9.5px] sm:text-[10px] font-normal tracking-tight leading-none mt-0.5 select-none whitespace-nowrap"

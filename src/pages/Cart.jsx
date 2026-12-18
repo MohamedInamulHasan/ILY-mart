@@ -1,6 +1,5 @@
-import { useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft, ShoppingCart } from 'lucide-react';
+import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -38,15 +37,6 @@ const Cart = () => {
     const handleBackNav = () => {
         safeNavigateBack(navigate, '/');
     };
-
-    const hadItemsRef = useRef(cartItems.length > 0);
-    useEffect(() => {
-        if (cartItems.length > 0) {
-            hadItemsRef.current = true;
-        } else if (hadItemsRef.current && cartItems.length === 0) {
-            safeNavigateBack(navigate, '/');
-        }
-    }, [cartItems.length, navigate]);
 
     if (cartItems.length === 0) {
         return (
@@ -149,12 +139,7 @@ const Cart = () => {
                                                 {getStoreName(item.storeId, stores) || "ILY mart Direct"}
                                             </p>
                                        </div>
-                                       <button onClick={() => {
-                                           removeFromCart(item.id);
-                                           if (cartItems.length <= 1) {
-                                               safeNavigateBack(navigate, '/');
-                                           }
-                                       }} className="text-gray-400 hover:text-red-500 p-0.5 transition-colors flex-shrink-0">
+                                       <button onClick={() => removeFromCart(item.id)} className="text-gray-400 hover:text-red-500 p-0.5 transition-colors flex-shrink-0">
                                             <Trash2 size={16} />
                                        </button>
                                   </div>
@@ -180,9 +165,6 @@ const Cart = () => {
                                             <button onClick={() => {
                                                 if (item.quantity <= 1) {
                                                     removeFromCart(item.id);
-                                                    if (cartItems.length <= 1) {
-                                                        safeNavigateBack(navigate, '/');
-                                                    }
                                                 } else {
                                                     updateQuantity(item.id, item.quantity - 1);
                                                 }

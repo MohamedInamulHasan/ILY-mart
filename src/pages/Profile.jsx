@@ -3,10 +3,10 @@ import {
     User, Package, Settings, ChevronRight, LogOut, 
     Shield, Wrench, Store, ArrowLeft, MoreHorizontal, 
     MapPin, Lock, HelpCircle, Pencil, Languages, Heart, Bookmark,
-    ChevronDown, ShoppingCart, Newspaper, Coins,
+    ChevronDown, Newspaper, Coins,
     Truck, CheckCircle2, XCircle, Clock, Camera, Plus, Gamepad2, Trash2, Eye, EyeOff
 } from 'lucide-react';
-import { useCart } from '../context/CartContext';
+// cart removed from header
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -74,7 +74,7 @@ const Profile = () => {
     const { data: stores = [] } = useStores();
     const { data: services = [] } = useServices();
     const { user: authUser, logout, setUser: setAuthUser } = useAuth();
-    const { cartCount } = useCart();
+    // cart count removed from header
 
     const { data: userProfile } = useUserProfile();
     
@@ -476,17 +476,7 @@ const Profile = () => {
                             <p className="text-[10px] font-semibold text-gray-700 mt-0.5">{t('Manage account')}</p>
                         </div>
                         <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                            <button 
-                                onClick={() => navigate('/cart')}
-                                className="w-[38px] h-[38px] flex items-center justify-center bg-white dark:bg-white/80 rounded-full text-gray-900 dark:text-gray-900 transition-transform active:scale-95 shadow-sm border border-black/5 dark:border-gray-200/50 relative"
-                            >
-                                <ShoppingCart size={19} className="text-[#2E5A2E] dark:text-[#2E5A2E]" />
-                                {cartCount > 0 && (
-                                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[9px] font-bold h-[18px] w-[18px] rounded-full flex items-center justify-center shadow-sm border-2 border-white dark:border-gray-800">
-                                        {cartCount}
-                                    </span>
-                                )}
-                            </button>
+                            <div className="w-[38px] h-[38px]" />
                         </div>
                     </div>
                 </div>

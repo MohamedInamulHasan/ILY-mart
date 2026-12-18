@@ -1,6 +1,6 @@
 import { useState, useContext } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Menu, X, ShoppingBag, ShoppingCart, LayoutDashboard, User, Zap, Rocket } from 'lucide-react';
+import { Menu, X, ShoppingBag, LayoutDashboard, User, Zap, Rocket } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -57,25 +57,6 @@ const Navbar = () => {
                                 >
                                     <Rocket size={20} className={`${fastMode ? 'fill-white dark:fill-gray-900' : ''} transition-all duration-300`} />
                                 </button>
-
-
-                                <Link to="/cart" className="group transition-transform active:scale-95 hover:scale-105 duration-200">
-                                    {user && cartCount > 0 ? (
-                                        <div className="flex items-center gap-2 bg-gradient-to-r from-[#2E5A2E] to-[#5A7C0A] dark:from-[#CBF9B2] dark:to-[#8bc910] pl-3 pr-2 py-1.5 rounded-full shadow-md hover:shadow-lg transition-all">
-                                            <span className="text-white dark:text-gray-900 font-bold text-sm">₹{cartTotal.toFixed(0)}</span>
-                                            <div className="bg-white/20 dark:bg-black/10 p-1.5 rounded-full backdrop-blur-sm relative">
-                                                <ShoppingCart size={16} className="text-white dark:text-gray-900" />
-                                                <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full h-4 w-4 flex items-center justify-center border-2 border-[#2E5A2E] dark:border-[#CBF9B2]">
-                                                    {cartCount}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <div className="relative p-2.5 bg-gradient-to-br from-green-50 to-green-100 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-full hover:from-blue-100 hover:to-indigo-100 dark:hover:from-blue-900/30 dark:hover:to-indigo-900/30 transition-all duration-300 hover:scale-110 shadow-sm hover:shadow-md">
-                                            <ShoppingCart size={20} className="text-[#2E5A2E] dark:text-[#2E5A2E]" />
-                                        </div>
-                                    )}
-                                </Link>
                             </div>
                         )}
                     </div>
@@ -94,25 +75,6 @@ const Navbar = () => {
                                 >
                                     <Rocket size={20} className={fastMode ? 'fill-white dark:fill-gray-900' : ''} />
                                 </button>
-
-
-                                <Link to="/cart" className="group transition-transform active:scale-95 duration-200">
-                                    {user && cartCount > 0 ? (
-                                        <div className="flex items-center gap-2 bg-gradient-to-r from-[#2E5A2E] to-[#5A7C0A] dark:from-[#CBF9B2] dark:to-[#8bc910] pl-3 pr-2 py-1.5 rounded-full shadow-md hover:shadow-lg transition-all">
-                                            <span className="text-white dark:text-gray-900 font-bold text-sm">₹{cartTotal.toFixed(0)}</span>
-                                            <div className="bg-white/20 dark:bg-black/10 p-1.5 rounded-full backdrop-blur-sm relative">
-                                                <ShoppingCart size={16} className="text-white dark:text-gray-900" />
-                                                <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full h-4 w-4 flex items-center justify-center border-2 border-[#2E5A2E] dark:border-[#CBF9B2]">
-                                                    {cartCount}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <div className="relative p-2.5 bg-gradient-to-br from-green-50 to-green-100 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-full transition-all duration-300 shadow-sm">
-                                            <ShoppingCart size={20} className="text-[#2E5A2E] dark:text-[#2E5A2E]" />
-                                        </div>
-                                    )}
-                                </Link>
                             </>
                         )}
                         <button

@@ -14,7 +14,7 @@ import ProductCard from '../components/ProductCard';
 import SimpleProductCard from '../components/SimpleProductCard';
 import SortDropdown from '../components/SortDropdown';
 import PullToRefreshLayout from '../components/PullToRefreshLayout';
-import CartHeaderButton from '../components/CartHeaderButton';
+// CartHeaderButton removed from header
 import useTypewriterPlaceholder, { cleanSearchTitle } from '../hooks/useTypewriterPlaceholder';
 import { isStoreOpen, isProductScheduled, isProductFromActiveStore } from '../utils/storeHelpers';
 import { getCleanCategoryName, safeDecodeURIComponent } from '../utils/categoryHelpers';
@@ -260,7 +260,7 @@ const MainCategoryProducts = () => {
                             <p className="text-[10px] font-semibold text-gray-700 mt-0.5">{t('Explore products')}</p>
                         </div>
                         <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                            <CartHeaderButton className="w-[38px] h-[38px] bg-white dark:bg-white/80 rounded-full flex items-center justify-center border border-black/5 dark:border-gray-200/50 relative hover:bg-gray-50 dark:hover:bg-white/70 shadow-sm transition-all active:scale-95 flex-shrink-0" />
+                            <div className="w-[38px] h-[38px]" />
                         </div>
                     </div>
                 </div>

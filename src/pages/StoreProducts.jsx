@@ -18,7 +18,7 @@ import { groupProducts } from '../utils/productGrouping';
 import ProductCard from '../components/ProductCard';
 import SimpleProductCard from '../components/SimpleProductCard';
 import SortDropdown from '../components/SortDropdown';
-import CartHeaderButton from '../components/CartHeaderButton';
+// CartHeaderButton removed from header
 import useTypewriterPlaceholder, { cleanSearchTitle } from '../hooks/useTypewriterPlaceholder';
 import { getAdButtonText, renderBilingualTitle } from '../utils/titleHelpers';
 
@@ -742,7 +742,7 @@ const StoreProducts = () => {
                                 </p>
                             </div>
                             <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                                <CartHeaderButton className="w-[38px] h-[38px] flex items-center justify-center bg-white dark:bg-white/80 rounded-full text-gray-900 dark:text-gray-900 transition-transform active:scale-95 shadow-sm border border-black/5 dark:border-gray-200/50 relative" />
+                                <div className="w-[38px] h-[38px]" />
                             </div>
                         </div>
                     </div>

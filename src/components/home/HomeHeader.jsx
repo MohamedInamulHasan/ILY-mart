@@ -3,7 +3,6 @@ import { ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import CartHeaderButton from '../CartHeaderButton';
 
 const HomeHeader = () => {
     const { user } = useAuth();
@@ -53,11 +52,6 @@ const HomeHeader = () => {
                         <ChevronDown size={14} className="text-gray-600 dark:text-gray-700 flex-shrink-0" />
                     </Link>
                 </div>
-            </div>
-
-            {/* Cart Icon */}
-            <div className="flex items-center gap-2.5">
-                <CartHeaderButton className="w-[38px] h-[38px] bg-white dark:bg-white/80 rounded-full flex items-center justify-center border border-black/5 dark:border-gray-200/50 relative hover:bg-gray-50 dark:hover:bg-white/70 shadow-sm transition-all active:scale-95 flex-shrink-0" />
             </div>
         </header>
     );

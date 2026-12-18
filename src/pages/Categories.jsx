@@ -4,11 +4,11 @@ import { useLanguage } from '../context/LanguageContext';
 import { safeNavigateBack } from '../utils/useBackButton';
 import { getCleanCategoryName } from '../utils/categoryHelpers';
 import { useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, ShoppingCart, Search } from 'lucide-react';
+import { ArrowLeft, Search } from 'lucide-react';
 import { API_BASE_URL } from '../utils/api';
 import { useCart } from '../context/CartContext';
 import PullToRefreshLayout from '../components/PullToRefreshLayout';
-import CartHeaderButton from '../components/CartHeaderButton';
+// CartHeaderButton removed from header
 import useTypewriterPlaceholder, { cleanSearchTitle } from '../hooks/useTypewriterPlaceholder';
 
 const Categories = () => {
@@ -74,7 +74,7 @@ const Categories = () => {
                                 <p className="text-[10px] text-gray-500 dark:text-gray-600 font-medium truncate w-full uppercase tracking-wider">{featuredCategories.length} {t('Categories Available')}</p>
                             </div>
                             <div className="absolute right-4 z-10">
-                                <CartHeaderButton className="w-10 h-10 flex items-center justify-center bg-white dark:bg-white/80 rounded-full text-gray-900 dark:text-gray-900 transition-transform active:scale-95 shadow-sm border border-gray-100/50 dark:border-gray-200/50 flex-shrink-0" />
+                                <div className="w-10 h-10" />
                             </div>
                         </div>
                     </div>

@@ -13,7 +13,7 @@ import StoreCard from '../components/StoreCard';
 import { API_BASE_URL } from '../utils/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import HomeHeader from '../components/home/HomeHeader';
-import CartHeaderButton from '../components/CartHeaderButton';
+// CartHeaderButton removed from header
 import useTypewriterPlaceholder, { cleanSearchTitle } from '../hooks/useTypewriterPlaceholder';
 
 const ShopCategoryItem = ({ item, isActive, onClick, settings, language }) => {
@@ -210,7 +210,7 @@ const Shop = () => {
                             <p className="text-[10px] font-semibold text-gray-700 mt-0.5">{t('Explore products')}</p>
                         </div>
                         <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                            <CartHeaderButton className="w-[38px] h-[38px] flex items-center justify-center bg-white dark:bg-white/80 rounded-full text-gray-900 dark:text-gray-900 transition-transform active:scale-95 shadow-sm border border-black/5 dark:border-gray-200/50 relative" />
+                            <div className="w-[38px] h-[38px]" />
                         </div>
                     </div>
                 </div>
