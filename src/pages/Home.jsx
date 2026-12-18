@@ -33,6 +33,51 @@ const Home = () => {
             setSelectedCategory(catName);
         });
     }, []);
+
+    // Persist Home scroll position continuously so returning via Back restores the exact position
+    useEffect(() => {
+        let isRestoring = false;
+        let restoreTimer = null;
+        try {
+            const saved = sessionStorage.getItem('homeReturnScroll');
+            if (saved && parseInt(saved, 10) > 0) {
+                isRestoring = true;
+                restoreTimer = setTimeout(() => {
+                    isRestoring = false;
+                }, 500);
+            }
+        } catch {}
+
+        const stopRestoreGuard = () => {
+            isRestoring = false;
+            if (restoreTimer) clearTimeout(restoreTimer);
+        };
+
+        let rafId = null;
+        const saveScroll = () => {
+            if (isRestoring || window.location.pathname !== '/') return;
+            const y = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+            try {
+                sessionStorage.setItem('homeReturnScroll', String(y));
+            } catch {}
+        };
+
+        const handleScroll = () => {
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(saveScroll);
+        };
+
+        window.addEventListener('touchstart', stopRestoreGuard, { passive: true, once: true });
+        window.addEventListener('wheel', stopRestoreGuard, { passive: true, once: true });
+        window.addEventListener('scroll', handleScroll, { passive: true });
+        return () => {
+            if (rafId) cancelAnimationFrame(rafId);
+            if (restoreTimer) clearTimeout(restoreTimer);
+            window.removeEventListener('touchstart', stopRestoreGuard);
+            window.removeEventListener('wheel', stopRestoreGuard);
+            window.removeEventListener('scroll', handleScroll);
+        };
+    }, []);
     const { globalSortOrder, setGlobalSortOrder, setIsFooterHidden } = useData();
     const navigate = useNavigate();
     const { t, language } = useLanguage();

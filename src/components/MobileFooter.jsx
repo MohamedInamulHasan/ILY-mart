@@ -117,7 +117,8 @@ const MobileFooter = () => {
     }, []);
 
     const isActive = (path) => {
-        if (path === '/') return location.pathname === '/' || location.pathname.startsWith('/category/') || location.pathname.startsWith('/main-category');
+        if (path === '/') return location.pathname === '/';
+        if (path === '/store') return location.pathname === '/store';
         return location.pathname.startsWith(path);
     };
 
@@ -161,6 +162,15 @@ const MobileFooter = () => {
                         <Link
                             key={item.label}
                             to={item.path}
+                            state={item.path === '/' ? { resetHomeScroll: true } : undefined}
+                            onClick={() => {
+                                if (item.path === '/') {
+                                    try { sessionStorage.removeItem('homeReturnScroll'); } catch {}
+                                    if (location.pathname === '/') {
+                                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                                    }
+                                }
+                            }}
                             tabIndex={-1}
                             onMouseDown={(e) => e.preventDefault()}
                             style={{ 

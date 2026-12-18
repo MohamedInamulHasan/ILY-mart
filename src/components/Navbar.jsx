@@ -22,7 +22,11 @@ const Navbar = () => {
                 <div className="flex justify-between items-center h-16">
                     <Link
                         to="/"
-                        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                        state={{ resetHomeScroll: true }}
+                        onClick={() => {
+                            try { sessionStorage.removeItem('homeReturnScroll'); } catch {}
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
                         className="flex items-center gap-2 group active:scale-95 transition-transform duration-200"
                     >
                         <img src="/logo-new.png" alt="ILY mart Logo" className="w-8 h-8 md:w-9 md:h-9 object-contain rounded-xl shadow-sm" />
@@ -34,7 +38,17 @@ const Navbar = () => {
                     {/* Desktop Navigation */}
                     <div className="hidden md:flex items-center space-x-8">
 
-                        <Link to="/" className="text-gray-600 dark:text-gray-300 hover:text-[#2E5A2E] dark:hover:text-[#8bc910] font-medium transition-colors">{t('Home')}</Link>
+                        <Link
+                            to="/"
+                            state={{ resetHomeScroll: true }}
+                            onClick={() => {
+                                try { sessionStorage.removeItem('homeReturnScroll'); } catch {}
+                                if (location.pathname === '/') window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="text-gray-600 dark:text-gray-300 hover:text-[#2E5A2E] dark:hover:text-[#8bc910] font-medium transition-colors"
+                        >
+                            {t('Home')}
+                        </Link>
                         <Link to="/store" className="text-gray-600 dark:text-gray-300 hover:text-[#2E5A2E] dark:hover:text-[#8bc910] font-medium transition-colors">{t('Store')}</Link>
 
                         <Link to="/orders" className="text-gray-600 dark:text-gray-300 hover:text-[#2E5A2E] dark:hover:text-[#8bc910] font-medium transition-colors">{t('Orders')}</Link>

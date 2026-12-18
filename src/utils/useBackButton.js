@@ -165,6 +165,7 @@ export const safeNavigateBackFromGroup = (navigate, fallback = '/') => {
 export const markOrderPlaced = () => {
     try {
         sessionStorage.setItem('orderJustPlaced', 'true');
+        sessionStorage.removeItem('homeReturnScroll');
     } catch (e) {}
     for (let i = navHistory.length - 1; i >= 0; i--) {
         if (isOrderFlowRoute(navHistory[i])) {

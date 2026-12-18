@@ -1,33 +1,88 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 
+const restoreScrollPosition = (targetY) => {
+    if (isNaN(targetY) || targetY <= 0) return () => {};
+
+    let cancelled = false;
+    const cancel = () => {
+        cancelled = true;
+        cleanupEvents();
+    };
+    const cleanupEvents = () => {
+        window.removeEventListener('wheel', cancel);
+        window.removeEventListener('touchstart', cancel);
+        window.removeEventListener('pointerdown', cancel);
+    };
+
+    window.addEventListener('wheel', cancel, { passive: true, once: true });
+    window.addEventListener('touchstart', cancel, { passive: true, once: true });
+    window.addEventListener('pointerdown', cancel, { passive: true, once: true });
+
+    window.scrollTo(0, targetY);
+    const timers = [50, 120, 250, 450].map((delay) =>
+        setTimeout(() => {
+            if (!cancelled) {
+                window.scrollTo(0, targetY);
+            }
+        }, delay)
+    );
+
+    return () => {
+        cancelled = true;
+        timers.forEach(clearTimeout);
+        cleanupEvents();
+    };
+};
+
 const ScrollToTop = () => {
-    const { pathname } = useLocation();
+    const { pathname, state } = useLocation();
     const prevPathRef = useRef(pathname);
 
     useEffect(() => {
-        const fromGroup = prevPathRef.current.startsWith('/product-group/');
+        if ('scrollRestoration' in window.history) {
+            window.history.scrollRestoration = 'manual';
+        }
+    }, []);
+
+    useLayoutEffect(() => {
+        const prevPath = prevPathRef.current;
+        const fromGroup = prevPath.startsWith('/product-group/');
         prevPathRef.current = pathname;
 
-        // For groupcard only: restore scroll position where user was instead of top of page (skip if inspecting product details)
-        if (fromGroup && !pathname.startsWith('/product/')) {
+        // Restore exact Home scroll position when returning via Back (unless explicitly resetting)
+        if (pathname === '/' && prevPath !== '/' && !state?.resetHomeScroll) {
+            try {
+                if (fromGroup) {
+                    sessionStorage.removeItem('groupCardReturnScroll');
+                    sessionStorage.removeItem('groupCardReturnPath');
+                }
+                const savedHomeScroll = sessionStorage.getItem('homeReturnScroll');
+                if (savedHomeScroll !== null) {
+                    const targetY = parseInt(savedHomeScroll, 10);
+                    if (!isNaN(targetY) && targetY > 0) {
+                        return restoreScrollPosition(targetY);
+                    }
+                }
+            } catch (e) {}
+        }
+
+        if (pathname === '/' && state?.resetHomeScroll) {
+            try {
+                sessionStorage.removeItem('homeReturnScroll');
+            } catch (e) {}
+        }
+
+        // For groupcard on non-Home pages: restore scroll position where user was instead of top of page
+        if (fromGroup && !pathname.startsWith('/product/') && pathname !== '/') {
             try {
                 const savedScroll = sessionStorage.getItem('groupCardReturnScroll');
                 if (savedScroll !== null) {
                     const targetY = parseInt(savedScroll, 10);
                     sessionStorage.removeItem('groupCardReturnScroll');
                     sessionStorage.removeItem('groupCardReturnPath');
-
                     if (!isNaN(targetY) && targetY > 0) {
-                        window.scrollTo(0, targetY);
-                        const t1 = setTimeout(() => window.scrollTo(0, targetY), 50);
-                        const t2 = setTimeout(() => window.scrollTo(0, targetY), 150);
-                        const t3 = setTimeout(() => window.scrollTo(0, targetY), 350);
-                        return () => {
-                            clearTimeout(t1);
-                            clearTimeout(t2);
-                            clearTimeout(t3);
-                        };
+                        return restoreScrollPosition(targetY);
                     }
                 }
             } catch (e) {}
@@ -35,7 +90,7 @@ const ScrollToTop = () => {
 
         // For all other pages: standard scroll to top
         window.scrollTo(0, 0);
-    }, [pathname]);
+    }, [pathname, state]);
 
     return null;
 };
