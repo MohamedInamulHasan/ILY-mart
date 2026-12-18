@@ -236,7 +236,7 @@ const Layout = ({ children, onRefresh }) => {
     // Footer Visibility: Only show on top-level navigation pages
     const isAllowedFooterRoute = (pathname) => {
         const allowed = ['/', '/store', '/cart', '/profile', '/categories'];
-        return allowed.includes(pathname) || pathname.startsWith('/category/');
+        return allowed.includes(pathname) || pathname.startsWith('/category/') || pathname.startsWith('/store/');
     };
     const isDeliveryScreen = location.pathname.startsWith('/admin') || location.pathname.startsWith('/delivery-dashboard');
     const showMobileFooter = isAllowedFooterRoute(location.pathname) && !isFooterHidden && !isDeliveryScreen;

@@ -136,7 +136,7 @@ const MobileFooter = () => {
     }
 
     const allowedFooterRoutes = ['/', '/store', '/cart', '/profile', '/categories'];
-    const isAllowedRoute = (pathname) => allowedFooterRoutes.includes(pathname) || pathname.startsWith('/category/') || pathname.startsWith('/main-category');
+    const isAllowedRoute = (pathname) => allowedFooterRoutes.includes(pathname) || pathname.startsWith('/category/') || pathname.startsWith('/main-category') || pathname.startsWith('/store/');
     if (!isAllowedRoute(location.pathname) || isKeyboardOpen) {
         return null;
     }
