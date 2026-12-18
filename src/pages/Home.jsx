@@ -159,7 +159,7 @@ const Home = () => {
     }, [rawProducts, stores]);
 
     // Helper: group a category/subcategory's products by store and return one section per store (open stores first)
-    const buildStoreSectionsForCategory = useCallback((keyPrefix, title, seeAllUrl, rawSectionProducts) => {
+    const buildStoreSectionsForCategory = useCallback((keyPrefix, title, fallbackSeeAllUrl, filterCategoryName, rawSectionProducts) => {
         if (!rawSectionProducts || rawSectionProducts.length === 0) return [];
 
         const byStore = {};
@@ -212,10 +212,15 @@ const Home = () => {
             }
 
             if (displayProducts.length > 0) {
+                const seeAllUrl = (bucket.storeId && bucket.storeId !== 'general')
+                    ? `/store/${bucket.storeId}?category=${encodeURIComponent(filterCategoryName)}`
+                    : fallbackSeeAllUrl;
+
                 sections.push({
                     key: `${keyPrefix}-${bucket.storeId}`,
                     title,
                     seeAllUrl,
+                    filterCategoryName,
                     store: bucket.store,
                     storeId: bucket.storeId,
                     products: displayProducts
@@ -253,6 +258,7 @@ const Home = () => {
                         `sub-${cat._id || catName}-${subCleanKey}`,
                         getCleanCategoryName(sub, language) || sub,
                         `/category/${encodeURIComponent(catName)}?sub=${encodeURIComponent(sub)}`,
+                        sub,
                         matching
                     );
                     if (storeSecs.length > 0) {
@@ -266,6 +272,7 @@ const Home = () => {
                     `cat-${cat._id || catName}`,
                     getCleanCategoryName(cat, language) || catName,
                     `/category/${encodeURIComponent(catName)}`,
+                    catName,
                     matching
                 );
                 if (storeSecs.length > 0) {
@@ -567,7 +574,8 @@ const Home = () => {
                                         </div>
 
                                         <Link 
-                                            to={section.seeAllUrl} 
+                                            to={section.seeAllUrl}
+                                            state={{ from: 'home', category: section.filterCategoryName }}
                                             className="text-xs font-semibold text-[#2E5A2E] dark:text-[#CBF9B2] hover:opacity-75 transition-opacity shrink-0"
                                         >
                                             {t('See All')}
