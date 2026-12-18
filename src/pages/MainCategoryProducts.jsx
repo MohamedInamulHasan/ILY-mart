@@ -171,7 +171,7 @@ const MainCategoryProducts = () => {
 
     // Grouped products with sorting
     const groupedCategoryProducts = useMemo(() => {
-        const grouped = groupProducts(mainCategoryProducts, stores);
+        const grouped = groupProducts(mainCategoryProducts, storesList);
         let list = [...grouped];
         if (globalSortOrder !== 'none') {
             list.sort((a, b) => {
@@ -183,7 +183,7 @@ const MainCategoryProducts = () => {
             });
         }
         return list;
-    }, [mainCategoryProducts, stores, globalSortOrder]);
+    }, [mainCategoryProducts, storesList, globalSortOrder]);
 
     // Store sections (Group products by store)
     const storeSections = useMemo(() => {
@@ -193,11 +193,11 @@ const MainCategoryProducts = () => {
 
         groupedCategoryProducts.forEach(item => {
             const storeId = item.storeId?._id || item.storeId;
-            const store = stores.find(s => (s._id || s.id) === storeId);
+            const store = storesList.find(s => String(s._id || s.id) === String(storeId));
             if (store) {
-                const sKey = store._id || store.id;
+                const sKey = String(store._id || store.id);
                 if (!storeMap.has(sKey)) {
-                    storeMap.set(sKey, { store, products: [] });
+                    storeMap.set(sKey, { storeId: sKey, store, products: [] });
                 }
                 storeMap.get(sKey).products.push(item);
             } else {
@@ -207,13 +207,16 @@ const MainCategoryProducts = () => {
 
         storeMap.forEach(sec => sections.push(sec));
 
-        // Sort sections by store open status
+        // Sort sections by store open status, then preserve admin store arrangement order
         sections.sort((a, b) => {
             const aOpen = isStoreOpen(a.store);
             const bOpen = isStoreOpen(b.store);
             if (aOpen && !bOpen) return -1;
             if (!aOpen && bOpen) return 1;
-            return 0;
+
+            const aIdx = storesList.findIndex(s => String(s._id || s.id) === a.storeId);
+            const bIdx = storesList.findIndex(s => String(s._id || s.id) === b.storeId);
+            return (aIdx === -1 ? 9999 : aIdx) - (bIdx === -1 ? 9999 : bIdx);
         });
 
         if (generalProducts.length > 0) {
@@ -228,7 +231,7 @@ const MainCategoryProducts = () => {
         }
 
         return sections;
-    }, [groupedCategoryProducts, stores, currentMainCat, t]);
+    }, [groupedCategoryProducts, storesList, currentMainCat, t]);
 
     const cleanMainTitle = getCleanCategoryName(currentMainCat?.name || decodedMainCatName, language);
     const isLoading = loadingCategories || loadingProducts || loadingMainCats;

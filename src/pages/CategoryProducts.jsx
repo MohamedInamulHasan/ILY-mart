@@ -192,7 +192,7 @@ const CategoryProducts = () => {
 
     // Apply grouping (like homepage group cards)
     const groupedCategoryProducts = useMemo(() => {
-        const grouped = groupProducts(categoryProducts, stores);
+        const grouped = groupProducts(categoryProducts, storesList);
         
         let list = [...grouped];
         // Apply global sort order
@@ -204,7 +204,7 @@ const CategoryProducts = () => {
             });
         }
         return list;
-    }, [categoryProducts, stores, globalSortOrder]);
+    }, [categoryProducts, storesList, globalSortOrder]);
 
     // Check if only one store in the category
     const storeCount = useMemo(() => {
@@ -225,13 +225,13 @@ const CategoryProducts = () => {
             const rawStoreId = p.storeId?._id || p.storeId;
             if (rawStoreId) {
                 const sId = String(rawStoreId);
-                const found = stores.find(s => String(s._id || s.id) === sId);
+                const found = storesList.find(s => String(s._id || s.id) === sId);
                 if (found) return found;
                 if (typeof p.storeId === 'object' && p.storeId?.name) return p.storeId;
             }
         }
         return null;
-    }, [categoryProducts, stores]);
+    }, [categoryProducts, storesList]);
 
     // Multi-store sections (when more than 1 store)
     const storeSections = useMemo(() => {
@@ -245,8 +245,9 @@ const CategoryProducts = () => {
             if (rawStoreId) {
                 const sId = String(rawStoreId);
                 if (!storeMap[sId]) {
-                    const storeObj = stores.find(s => String(s._id || s.id) === sId) || product.storeId || { _id: sId, name: t('Store') };
+                    const storeObj = storesList.find(s => String(s._id || s.id) === sId) || product.storeId || { _id: sId, name: t('Store') };
                     storeMap[sId] = {
+                        storeId: sId,
                         store: storeObj,
                         products: []
                     };
@@ -263,7 +264,10 @@ const CategoryProducts = () => {
             const bOpen = isStoreOpen(b.store);
             if (aOpen && !bOpen) return -1;
             if (!aOpen && bOpen) return 1;
-            return 0;
+
+            const aIdx = storesList.findIndex(s => String(s._id || s.id) === a.storeId);
+            const bIdx = storesList.findIndex(s => String(s._id || s.id) === b.storeId);
+            return (aIdx === -1 ? 9999 : aIdx) - (bIdx === -1 ? 9999 : bIdx);
         });
 
         if (generalProducts.length > 0) {
@@ -278,7 +282,7 @@ const CategoryProducts = () => {
         }
 
         return sections;
-    }, [groupedCategoryProducts, stores, isSingleStore, currentCategory, t]);
+    }, [groupedCategoryProducts, storesList, isSingleStore, currentCategory, t]);
 
     // Header location display (matching HomeHeader exactly)
     const displayAddress = (() => {
