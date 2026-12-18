@@ -1,8 +1,4 @@
-import { X, ShoppingCart } from 'lucide-react';
 import { motion } from 'framer-motion';
-import deliveryCharacterImg from '../assets/delivery-character.png';
-import pointerHandImg from '../assets/pointer-hand.png';
-import { Link } from 'react-router-dom';
 import { createContext, useContext, useState, useEffect } from 'react';
 import { apiService } from '../utils/api';
 import { useData } from './DataContext';
@@ -21,6 +17,8 @@ const defaultCartContext = {
     cartCount: 0,
     deliveryCharge: 20,
     baseDeliveryCharge: 20,
+    showStoreReminder: false,
+    setShowStoreReminder: () => {},
 };
 
 const CartContext = createContext(defaultCartContext);
@@ -328,71 +326,26 @@ export const CartProvider = ({ children }) => {
         cartCount,
         deliveryCharge,
         baseDeliveryCharge,
+        showStoreReminder,
+        setShowStoreReminder,
     };
 
     return (
         <CartContext.Provider value={value}>
             {children}
 
-            {/* Single Store Restriction Reminder Modal — Delivery Character & Speech Bubble */}
+            {/* Single Store Restriction Reminder Modal — Clean Popup Card */}
             {showStoreReminder && (
                 <div 
-                    className="fixed inset-0 bg-black/70 z-[9999] flex flex-col items-center justify-end overflow-hidden pb-0 px-4 animate-in fade-in duration-150 pointer-events-auto transform-gpu"
+                    className="fixed inset-0 bg-black/70 z-[9999] flex flex-col items-center justify-center overflow-hidden px-4 pb-24 animate-in fade-in duration-150 pointer-events-auto transform-gpu"
                     onClick={(e) => { if (e.target === e.currentTarget) setShowStoreReminder(false); }}
                 >
-                    {/* Top Right Highlighted Cart & Bouncing Pointer Hand */}
-                    <div className="fixed top-3.5 right-6 z-[10000] flex flex-col items-center pointer-events-auto">
-                        <Link
-                            to="/cart"
-                            onClick={() => setShowStoreReminder(false)}
-                            className="flex flex-col items-center group cursor-pointer"
-                            aria-label="View cart"
-                        >
-                            {/* Highlighted Cart Button (No wave / ping effect) */}
-                            <div className="relative">
-                                <div className="w-[40px] h-[40px] bg-white rounded-full flex items-center justify-center shadow-[0_0_24px_rgba(203,249,178,0.95)] border-2 border-[#2E5A2E] relative group-active:scale-95 transition-transform">
-                                    <ShoppingCart size={20} className="text-[#2E5A2E]" strokeWidth={2.2} />
-
-                                    {/* Red Badge with Quantity */}
-                                    {cartCount > 0 && (
-                                        <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[10px] font-black h-[20px] min-w-[20px] px-1 rounded-full flex items-center justify-center shadow-lg border-2 border-white animate-bounce">
-                                            {cartCount}
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Hand Image Shaking / Bouncing Up and Down pointing to the cart */}
-                            <motion.div
-                                animate={{
-                                    y: [0, -14, 0, -8, 0],
-                                    rotate: [0, -3, 3, -2, 0],
-                                }}
-                                transition={{
-                                    repeat: Infinity,
-                                    duration: 1,
-                                    ease: "easeInOut"
-                                }}
-                                className="mt-2.5 flex flex-col items-center select-none"
-                            >
-                                <img
-                                    src={pointerHandImg}
-                                    alt="Check cart"
-                                    className="w-10 h-auto object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] filter"
-                                />
-                            </motion.div>
-                        </Link>
-                    </div>
-                    {/* Speech Bubble Above Character - styled like delivery character dialogue */}
                     <motion.div 
                         initial={{ scale: 0.92, opacity: 0, y: 14 }}
                         animate={{ scale: 1, opacity: 1, y: 0 }}
                         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                        className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-800 p-4 sm:p-5 max-w-[340px] sm:max-w-[380px] w-full mb-3 z-10 transform-gpu will-change-transform"
+                        className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-800 p-4 sm:p-5 max-w-[340px] sm:max-w-[380px] w-full z-10 transform-gpu will-change-transform"
                     >
-                        {/* Speech Bubble Arrow Tail pointing down towards character's head */}
-                        <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[9px] border-t-white dark:border-t-gray-900 filter drop-shadow-[0_2px_1px_rgba(0,0,0,0.08)]"></div>
-
                         {/* Close button */}
                         <button
                             type="button"
@@ -449,20 +402,6 @@ export const CartProvider = ({ children }) => {
                                 {language === 'ta' ? 'நன்றி! ❤️' : 'Thank you! ❤️'}
                             </p>
                         </div>
-                    </motion.div>
-
-                    {/* Delivery Character — Swipes up first from bottom */}
-                    <motion.div 
-                        initial={{ y: '60%', opacity: 0 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                        className="h-[46vh] sm:h-[50vh] flex justify-center items-end select-none pointer-events-none z-0 -mt-2"
-                    >
-                        <img 
-                            src={deliveryCharacterImg} 
-                            alt="Delivery Character" 
-                            className="h-full w-auto max-w-full object-contain object-bottom drop-shadow-2xl"
-                        />
                     </motion.div>
                 </div>
             )}
