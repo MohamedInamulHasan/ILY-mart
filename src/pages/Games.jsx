@@ -1,4 +1,3 @@
-import { CartoonCoin } from '../components/CartoonCoin';
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Trophy, Crown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -257,17 +256,6 @@ const Games = () => {
                                 >
                                     Start Playing
                                 </button>
-
-                                <div className="mt-5 flex flex-col items-center gap-1.5">
-                                    <div className="flex items-center gap-1.5">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-[#2E5A2E] dark:bg-[#CBF9B2] animate-pulse"></span>
-                                        <span className="text-[11px] font-bold text-[#2E5A2E] dark:text-[#CBF9B2] uppercase tracking-wider flex items-center gap-1.5"><CartoonCoin size={18} /> Top players win 1 Coin daily</span>
-                                    </div>
-                                    <div className="flex flex-col items-center">
-                                        <span className="text-[10px] text-gray-400 uppercase tracking-widest">Reward given at 5:00 PM IST daily</span>
-                                        <span className="text-[9px] text-gray-400 uppercase tracking-[0.15em] mt-0.5">Tied for #1? Everyone gets 1 Coin!</span>
-                                    </div>
-                                </div>
                             </div>
                         )}
 
@@ -365,16 +353,16 @@ const Games = () => {
 
                 {activeTab === 'leaderboard' && (
                     <div className="animate-in fade-in duration-300">
-                        {/* Reward Info Box */}
+                        {/* Daily Reset Info Box */}
                         <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-md border border-white/40 dark:border-gray-700/40 rounded-2xl p-4 mb-6 shadow-sm">
                             <div className="flex items-start gap-3">
                                 <div className="w-8 h-8 bg-[#CBF9B2]/40 dark:bg-[#CBF9B2]/20 rounded-full flex items-center justify-center shrink-0">
                                     <Trophy size={16} className="text-[#2E5A2E] dark:text-[#CBF9B2]" />
                                 </div>
                                 <div className="flex flex-col">
-                                    <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">Daily Competition</p>
+                                    <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">Daily Leaderboard</p>
                                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
-                                        Be #1 at <span className="font-bold text-[#2E5A2E] dark:text-[#CBF9B2]">5:00 PM IST</span> to win 1 Coin. If players have the same score, each will receive a reward!
+                                        Compete for the top spot! Scores reset daily at <span className="font-bold text-[#2E5A2E] dark:text-[#CBF9B2]">5:00 PM IST</span>.
                                     </p>
                                 </div>
                             </div>

@@ -3,7 +3,7 @@ import {
     User, Package, Settings, ChevronRight, LogOut, 
     Shield, Wrench, Store, ArrowLeft, MoreHorizontal, 
     MapPin, Lock, HelpCircle, Pencil, Languages, Heart, Bookmark,
-    ChevronDown, Newspaper, Coins,
+    ChevronDown, Newspaper,
     Truck, CheckCircle2, XCircle, Clock, Camera, Plus, Gamepad2, Trash2, Eye, EyeOff
 } from 'lucide-react';
 // cart removed from header
@@ -20,7 +20,6 @@ import { useServices } from '../hooks/queries/useServices';
 import { useData } from '../context/DataContext';
 import LogoutModal from '../components/LogoutModal';
 import PullToRefreshLayout from '../components/PullToRefreshLayout';
-import { CartoonCoin, CartoonCoinBadge } from '../components/CartoonCoin';
 import api, { apiService } from '../utils/api';
 import { getUserRoles } from '../utils/userHelpers';
 import { setOverlayDeliverySessionActive } from '../utils/floatingOverlay';
@@ -509,14 +508,11 @@ const Profile = () => {
                                </button>
                           </div>
                           <div className="flex-1 min-w-0" onClick={handleNameCardClick} style={{ cursor: 'default' }}>
-                                {/* Name + Coin inline */}
+                                {/* Name */}
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                     <h2 className="text-[15.5px] sm:text-[16.5px] font-bold text-gray-900 dark:text-white leading-tight tracking-tight truncate">
                                         {user?.name || 'Guest User'}
                                     </h2>
-                                    {Number(user?.coins || 0) > 0 && (
-                                        <CartoonCoin count={user?.coins} size={24} />
-                                    )}
                                 </div>
                                 {/* Mobile number */}
                                 {(activeMobile || user?.mobile) && (

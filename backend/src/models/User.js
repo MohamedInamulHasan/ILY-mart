@@ -76,14 +76,7 @@ const userSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Product'
     }],
-    coins: {
-        type: Number,
-        default: 0
-    },
-    hasReceivedSignupBonus: {
-        type: Boolean,
-        default: false
-    },
+
     isFastMode: {
         type: Boolean,
         default: false

@@ -40,7 +40,7 @@ export const sendOrderTelegramNotification = async (order) => {
         const deliveryCharge = safeNum(order.shipping);
         let deliveryText;
         if (deliveryCharge === 0) {
-            deliveryText = (order.items || []).length > 0 && order.items.every(i => i.isGold) ? 'FREE (Gold Benefit) ⚡' : 'FREE (Coin Applied) 🪙';
+            deliveryText = 'FREE';
         } else {
             deliveryText = `₹${deliveryCharge.toFixed(0)}`;
         }

@@ -174,8 +174,7 @@ export const sendOrderWhatsAppNotification = async (order, eventType = 'created'
         const shippingFee = Number(order.shipping ?? order.shippingFee ?? order.deliveryCharge ?? 0);
         let shippingText = `₹${shippingFee}`;
         if (shippingFee === 0) {
-            const allGold = (order.items || []).length > 0 && (order.items || []).every(i => i.isGold);
-            shippingText = allGold ? 'FREE ⚡ (Gold Product)' : 'FREE 🪙 (Coin Applied)';
+            shippingText = 'FREE';
         }
 
         const subtotal = Number(order.subtotal || 0);

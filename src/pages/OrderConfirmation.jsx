@@ -89,15 +89,10 @@ const OrderConfirmation = () => {
 
             subtotal: cartTotal,
 
-            // FIX: If delivery is free (0) because of coins, we MUST send the underlying shipping cost
-            // to the backend so it detects "Shipping > 0" and triggers the coin deduction logic.
-            // The backend will then waive the shipping (set to 0) and deduct the coin.
-            // If we send 0, the backend assumes it's already free and skips coin deduction.
-            shipping: finalDeliveryCharge === 0 ? baseDeliveryCharge : finalDeliveryCharge,
+            shipping: finalDeliveryCharge,
             tax: 0,
             discount: 0,
-            // If we send shipping, we must also send the total as if shipping was included, so backend validation passes
-            total: finalDeliveryCharge === 0 ? ((cartTotal || 0) + baseDeliveryCharge) : (finalTotal || ((cartTotal || 0) + finalDeliveryCharge)),
+            total: finalTotal || ((cartTotal || 0) + finalDeliveryCharge),
             shippingAddress: {
                 name: formData.name,
                 street: formData.address,
@@ -146,14 +141,7 @@ const OrderConfirmation = () => {
             clearCart();
         }
 
-        if (finalDeliveryCharge === 0 && deliveryCharge === 0 && !isOnlyFreeProducts) {
-            setUser(prev => ({
-                ...prev,
-                coins: Math.max((prev?.coins || 0) - 1, 0),
-                location: newOrder.shippingAddress.location || prev.location
-            }));
-            queryClient.invalidateQueries(['user-profile']);
-        } else if (newOrder.shippingAddress.location) {
+        if (newOrder.shippingAddress.location) {
             setUser(prev => ({ ...prev, location: newOrder.shippingAddress.location }));
         }
 
@@ -192,7 +180,7 @@ const OrderConfirmation = () => {
         const deliveryTime = formData.deliveryTime ?
             `\n📅 *Scheduled Delivery:* ${new Date().toLocaleDateString()} at ${formData.deliveryTime}` : '';
 
-        const deliveryText = delivery === 0 ? "FREE (Coin Applied)" : `₹${delivery}`;
+        const deliveryText = delivery === 0 ? "FREE" : `₹${delivery}`;
 
         const message = `🛒 *NEW ORDER RECEIVED!*\n\n` +
             `📋 *Order ID:* #${orderId}\n\n` +

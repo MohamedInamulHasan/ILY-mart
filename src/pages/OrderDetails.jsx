@@ -1,4 +1,3 @@
-import { CartoonCoin } from '../components/CartoonCoin';
 import { motion } from 'framer-motion';
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -226,7 +225,6 @@ const OrderDetails = () => {
                 if (singleOrder) {
                     setSingleOrder({ ...singleOrder, status: 'Cancelled' });
                 }
-                // Refresh user to update coin balance
                 if (refreshUser) refreshUser();
                 setCancelConfirmation(false);
                 // Redirect to orders page
@@ -524,18 +522,9 @@ const OrderDetails = () => {
                         <div className="flex justify-between text-gray-500 dark:text-gray-400">
                             <span>{t('Delivery Fee')}</span>
                             {Number(order.shipping) === 0 ? (
-                                (((order?.items || []).length > 0 && order.items.every(item => item.isGold || (item.product && item.product.isGold))) || (order?.items || []).some(item => { const sId = item.storeId?._id || item.storeId; const matched = stores?.find(s => String(s._id || s.id) === String(sId)); return matched && Number(matched.deliveryCharge) === 0; })) ? (
-                                    <div className="text-right">
-                                        <span className="text-[#2E5A2E] dark:text-[#CBF9B2] font-bold">{t('FREE')}</span>
-                                    </div>
-                                ) : (
-                                    <div className="text-right">
-                                        <span className="text-[#2E5A2E] dark:text-[#CBF9B2] font-bold">{t('FREE')}</span>
-                                        <p className="text-[11px] text-amber-700 dark:text-amber-400 font-bold flex items-center justify-end gap-1.5">
-                                            <CartoonCoin size={17} /> <span>{t('Coin Applied')}</span>
-                                        </p>
-                                    </div>
-                                )
+                                <div className="text-right">
+                                    <span className="text-[#2E5A2E] dark:text-[#CBF9B2] font-bold">{t('FREE')}</span>
+                                </div>
                             ) : (
                                 <span className="font-medium text-gray-900 dark:text-white">₹{Number(order.shipping ?? 20).toFixed(0)}</span>
                             )}

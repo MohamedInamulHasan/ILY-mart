@@ -207,9 +207,7 @@ export const sendOrderNotificationEmail = async (order) => {
                                 <td style="padding: 5px 0;"><strong>Delivery Charge:</strong></td>
                                 <td style="padding: 5px 0; text-align: right;">
                                     ${order.shipping === 0
-                    ? (order.items.some(i => i.isGold)
-                        ? '<span style="color: #ca8a04; font-weight: bold;">FREE (Gold Benefit)</span>'
-                        : '<span style="color: #10b981;">FREE (Coin Applied)</span>')
+                    ? '<span style="color: #10b981; font-weight: bold;">FREE</span>'
                     : `₹${(order.shipping || 0).toFixed(0)}`}
                                 </td>
                             </tr>
@@ -233,7 +231,7 @@ export const sendOrderNotificationEmail = async (order) => {
                     
                     <div style="text-align: center; margin-top: 30px;">
                         <p style="margin-bottom: 15px;"><strong>Contact Customer:</strong></p>
-                        <a href="https://wa.me/${whatsappNumber}?text=Hello%20${encodeURIComponent(customerName)}%21%0A%0AYour%20order%20has%20been%20received%20from%20Ily%20Mart.%0A%0A*Order%20Details%3A*%0AOrder%20ID%3A%20%23${order._id.toString().slice(-8).toUpperCase()}%0ATotal%20Amount%3A%20₹${order.total.toFixed(0)}%0ADelivery%20Time%3A%20${encodeURIComponent(formatOrderDeliveryTime(order))}%0ADelivery%20Charge%3A%20${order.shipping === 0 ? (order.items.some(i => i.isGold) ? 'FREE%20(Gold%20Member)' : 'FREE%20(Coin%20Applied)') : `₹${(order.shipping || 0).toFixed(0)}`}%0APayment%3A%20${encodeURIComponent(order.paymentMethod?.type || 'Cash on Delivery')}%0A%0A*Delivery%20Address%3A*%0A${encodeURIComponent(customerAddress)}${customerLocation ? `%20(${encodeURIComponent(customerLocation)})` : ''}%2C%20${encodeURIComponent(customerCity)}%20-%20${customerZip}%0A%0A*Items%20Ordered%3A*%0A${order.items.map((item, idx) => {
+                        <a href="https://wa.me/${whatsappNumber}?text=Hello%20${encodeURIComponent(customerName)}%21%0A%0AYour%20order%20has%20been%20received%20from%20Ily%20Mart.%0A%0A*Order%20Details%3A*%0AOrder%20ID%3A%20%23${order._id.toString().slice(-8).toUpperCase()}%0ATotal%20Amount%3A%20₹${order.total.toFixed(0)}%0ADelivery%20Time%3A%20${encodeURIComponent(formatOrderDeliveryTime(order))}%0ADelivery%20Charge%3A%20${order.shipping === 0 ? 'FREE' : `₹${(order.shipping || 0).toFixed(0)}`}%0APayment%3A%20${encodeURIComponent(order.paymentMethod?.type || 'Cash on Delivery')}%0A%0A*Delivery%20Address%3A*%0A${encodeURIComponent(customerAddress)}${customerLocation ? `%20(${encodeURIComponent(customerLocation)})` : ''}%2C%20${encodeURIComponent(customerCity)}%20-%20${customerZip}%0A%0A*Items%20Ordered%3A*%0A${order.items.map((item, idx) => {
     const unitStr = (item.unit || item.weight || item.product?.unit || '').trim();
     const unitTag = unitStr ? ` (${unitStr})` : '';
     return `${idx + 1}.%20${encodeURIComponent((item.name || item.title || 'Product') + unitTag)}%20x${item.quantity}%20-%20₹${(item.price * item.quantity).toFixed(0)}`;

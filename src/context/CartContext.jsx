@@ -304,7 +304,6 @@ export const CartProvider = ({ children }) => {
 
     const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
 
-    const hasCoins = user?.coins > 0;
     const isItemFree = (item) => Boolean(
         item && (item.isGold === true || (item.product && item.product.isGold === true) || item.deliveryCharge === 0 || item.isFreeDelivery === true || item.freeDelivery === true)
     );

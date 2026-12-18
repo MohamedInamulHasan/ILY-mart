@@ -59,7 +59,7 @@ export const sendCustomerOrderConfirmationEmail = async (order) => {
 
                         <div style="background-color: #fef3c7; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
                             <p style="margin: 5px 0;"><strong>Subtotal:</strong> ₹${(order.total - (order.shipping || 0)).toFixed(0)}</p>
-                            <p style="margin: 5px 0;"><strong>Delivery Charge:</strong> ${order.shipping === 0 ? (order.items.some(i => i.isGold) ? 'FREE (Gold Member)' : 'FREE (Coin Applied)') : `₹${(order.shipping || 0).toFixed(0)}`}</p>
+                            <p style="margin: 5px 0;"><strong>Delivery Charge:</strong> ${order.shipping === 0 ? 'FREE' : `₹${(order.shipping || 0).toFixed(0)}`}</p>
                             <p style="margin: 10px 0 0 0; font-size: 18px;"><strong>Total:</strong> <span style="color: #2563eb;">₹${order.total.toFixed(0)}</span></p>
                         </div>
 

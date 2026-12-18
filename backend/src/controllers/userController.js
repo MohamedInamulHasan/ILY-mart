@@ -56,7 +56,6 @@ const sendTokenResponse = (user, statusCode, res) => {
                 mobile: user.mobile,
                 storeId: user.storeId,
                 serviceId: user.serviceId,
-                coins: user.coins || 0,
                 avatar: user.avatar || '',
                 isFastMode: user.isFastMode || false,
                 deliveryId: user.deliveryId || user.deliverySettings?.deliveryId || '',
@@ -75,7 +74,7 @@ export const normalize10DigitMobile = (mobile) => {
 
 /**
  * Finds all users matching a 10-digit mobile number, selects the best primary user,
- * merges orders, coins, address, and deletes all duplicate documents.
+ * merges orders and address, and deletes all duplicate documents.
  * Ensures only ONE user document exists for that mobile number in MongoDB.
  */
 export const consolidateUserByMobile = async (mobile, preferredUserId = null) => {
@@ -126,8 +125,8 @@ export const consolidateUserByMobile = async (mobile, preferredUserId = null) =>
     }
 
     if (!primaryUser) {
-        // 3. Prefer user with an address or coins
-        primaryUser = users.find(u => (u.address && u.address.street) || (u.coins && u.coins > 0));
+        // 3. Prefer user with an address
+        primaryUser = users.find(u => u.address && u.address.street);
     }
 
     if (!primaryUser) {
@@ -138,15 +137,13 @@ export const consolidateUserByMobile = async (mobile, preferredUserId = null) =>
     const duplicateUsers = users.filter(u => String(u._id) !== String(primaryUser._id));
     const duplicateIds = duplicateUsers.map(u => u._id);
 
-    // Merge coins, address, location, saved products
-    let maxCoins = primaryUser.coins || 0;
+    // Merge address, location, saved products
     let bestAddress = primaryUser.address;
     let bestLocation = primaryUser.location;
     let bestName = primaryUser.name;
     const combinedSaved = new Set((primaryUser.savedProducts || []).map(String));
 
     duplicateUsers.forEach(dup => {
-        if ((dup.coins || 0) > maxCoins) maxCoins = dup.coins;
         if ((!bestAddress || !bestAddress.street) && dup.address && dup.address.street) {
             bestAddress = dup.address;
         }
@@ -156,8 +153,6 @@ export const consolidateUserByMobile = async (mobile, preferredUserId = null) =>
         }
         (dup.savedProducts || []).forEach(pId => combinedSaved.add(String(pId)));
     });
-
-    primaryUser.coins = maxCoins;
     if (bestAddress) primaryUser.set('address', bestAddress);
     if (bestLocation) primaryUser.location = bestLocation;
     if (bestName) primaryUser.name = bestName;
@@ -216,28 +211,13 @@ export const registerUser = async (req, res, next) => {
             }
         }
 
-        // Check for signup bonus
-        let initialCoins = 0;
-        const bonusConfig = await Settings.findOne({ key: 'signup_bonus' });
-        
-        if (bonusConfig && bonusConfig.value?.isEnabled && bonusConfig.value?.remainingLimit > 0) {
-            initialCoins = 1;
-            bonusConfig.value.remainingLimit -= 1;
-            if (bonusConfig.value.remainingLimit <= 0) {
-                bonusConfig.value.isEnabled = false;
-            }
-            bonusConfig.markModified('value');
-            await bonusConfig.save();
-        }
-
         // Create user
         const user = await User.create({
             name,
             email,
             password,
             mobile: standardMobile || mobile,
-            role: ['customer'],
-            coins: initialCoins
+            role: ['customer']
         });
 
         if (user) {
@@ -297,29 +277,12 @@ export const googleAuth = async (req, res, next) => {
             // User doesn't exist - Signup
             const randomPassword = crypto.randomBytes(16).toString('hex');
 
-            // Check for signup bonus
-            let initialCoins = 0;
-            const bonusConfig = await Settings.findOne({ key: 'signup_bonus' });
-            
-            if (bonusConfig && bonusConfig.value?.isEnabled && bonusConfig.value?.remainingLimit > 0) {
-                initialCoins = 1;
-                
-                // Decrement limit
-                bonusConfig.value.remainingLimit -= 1;
-                if (bonusConfig.value.remainingLimit <= 0) {
-                    bonusConfig.value.isEnabled = false;
-                }
-                bonusConfig.markModified('value');
-                await bonusConfig.save();
-            }
-
             user = await User.create({
                 name,
                 email,
                 password: randomPassword,
                 role: ['customer'],
-                mobile: '', // Placeholder
-                coins: initialCoins
+                mobile: '' // Placeholder
             });
 
             if (user) {
@@ -405,27 +368,12 @@ export const mobileLogin = async (req, res, next) => {
         // 2. New customer registration with permanent unique MongoDB ID
         const randomPassword = crypto.randomBytes(16).toString('hex');
 
-        // Check for signup bonus
-        let initialCoins = 0;
-        const bonusConfig = await Settings.findOne({ key: 'signup_bonus' });
-        if (bonusConfig && bonusConfig.value?.isEnabled && bonusConfig.value?.remainingLimit > 0) {
-            initialCoins = 1;
-            bonusConfig.value.remainingLimit -= 1;
-            if (bonusConfig.value.remainingLimit <= 0) {
-                bonusConfig.value.isEnabled = false;
-            }
-            bonusConfig.markModified('value');
-            await bonusConfig.save();
-        }
-
         user = await User.create({
             name: `User_${standardMobile.slice(-4)}`,
             email: `mobile_${standardMobile}@ily-mart.com`,
             mobile: standardMobile,
             password: password && password.length >= 6 ? password : randomPassword,
-            role: ['customer'],
-            coins: initialCoins,
-            hasReceivedSignupBonus: initialCoins > 0
+            role: ['customer']
         });
 
         if (user) {
@@ -566,7 +514,6 @@ export const getUserProfile = async (req, res, next) => {
                     location: finalLocation,
                     storeId: user.storeId,
                     serviceId: user.serviceId,
-                    coins: user.coins || 0,
                     avatar: user.avatar || '',
                     deliveryId: user.deliveryId || user.deliverySettings?.deliveryId || '',
                     displayPassword: user.displayPassword || user.deliverySettings?.displayPassword || '',
@@ -587,32 +534,7 @@ export const getUserProfile = async (req, res, next) => {
 // @access  Private
 
 
-// Helper: award signup bonus coins to a user if eligible
-const rewardSignupBonus = async (user) => {
-    // Skip if already received in this round
-    if (user.hasReceivedSignupBonus) return false;
-    // Skip if no mobile number
-    if (!user.mobile || !user.mobile.trim()) return false;
-    try {
-        const bonusConfig = await Settings.findOne({ key: 'signup_bonus' });
-        if (bonusConfig && bonusConfig.value?.isEnabled && bonusConfig.value?.remainingLimit > 0) {
-            user.coins = (user.coins || 0) + 1;
-            user.hasReceivedSignupBonus = true;
-            await user.save();
-            bonusConfig.value.remainingLimit -= 1;
-            if (bonusConfig.value.remainingLimit <= 0) {
-                bonusConfig.value.isEnabled = false;
-            }
-            bonusConfig.markModified('value');
-            await bonusConfig.save();
-            console.log(`🪙 Signup bonus awarded to user ${user._id} (${user.mobile}). Remaining: ${bonusConfig.value.remainingLimit}`);
-            return true;
-        }
-    } catch (err) {
-        console.error('rewardSignupBonus error (non-fatal):', err.message);
-    }
-    return false;
-};
+
 
 // Helper: safe no-op (never delete other user accounts or steal orders across accounts)
 const cleanupGuestAccount = async (mobileNumber, currentUserId) => {
@@ -728,8 +650,6 @@ export const updateUserProfile = async (req, res, next) => {
                     ).catch(() => {});
                 }
             }
-            // Award signup bonus if this is the first time they set their mobile
-            if (req.body.mobile) await rewardSignupBonus(updatedUser);
             sendTokenResponse(updatedUser, 200, res);
 
             // Real-time update to this specific user only
@@ -866,17 +786,10 @@ export const updateUserByAdmin = async (req, res, next) => {
             user.serviceId = undefined;
         }
 
-        // Debug logging for coin updates
         console.log('📝 updateUserByAdmin Request:', {
             id: req.params.id,
-            body: req.body,
-            coinsReceived: req.body.coins
+            body: req.body
         });
-
-        if (req.body.coins !== undefined) {
-            console.log(`🪙 Updating coins for user ${user._id}: ${user.coins} -> ${req.body.coins}`);
-            user.coins = Number(req.body.coins);
-        }
 
         if (req.body.isFastMode !== undefined) {
             user.isFastMode = req.body.isFastMode;
@@ -912,14 +825,13 @@ export const updateUserByAdmin = async (req, res, next) => {
                 mobile: updatedUser.mobile,
                 address: updatedUser.address,
                 location: updatedUser.location,
-                coins: updatedUser.coins || 0,
                 deliveryId: updatedUser.deliveryId || updatedUser.deliverySettings?.deliveryId || '',
                 displayPassword: updatedUser.displayPassword || updatedUser.deliverySettings?.displayPassword || '',
                 deliverySettings: updatedUser.deliverySettings
             }
         });
 
-        // Real-time update to the specific user (role/coins changed by admin)
+        // Real-time update to the specific user (role changed by admin)
         getIO().to(`user:${updatedUser._id}`).emit('user:updated', updatedUser);
     } catch (error) {
         next(error);
@@ -1366,29 +1278,12 @@ export const verifyOTP = async (req, res, next) => {
                 nameValue = `User_${rawMobile.slice(-4)}`;
             }
 
-            // Check for signup bonus
-            let initialCoins = 0;
-            const bonusConfig = await Settings.findOne({ key: 'signup_bonus' });
-            
-            if (bonusConfig && bonusConfig.value?.isEnabled && bonusConfig.value?.remainingLimit > 0) {
-                initialCoins = 1;
-                
-                // Decrement limit
-                bonusConfig.value.remainingLimit -= 1;
-                if (bonusConfig.value.remainingLimit <= 0) {
-                    bonusConfig.value.isEnabled = false;
-                }
-                bonusConfig.markModified('value');
-                await bonusConfig.save();
-            }
-
             user = await User.create({
                 name: nameValue,
                 email: emailValue,
                 password: randomPassword,
                 mobile: mobileValue,
-                role: ['customer'],
-                coins: initialCoins
+                role: ['customer']
             });
 
             if (user) {

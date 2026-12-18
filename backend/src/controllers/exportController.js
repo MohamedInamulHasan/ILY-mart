@@ -58,7 +58,7 @@ export const exportData = async (req, res, next) => {
             { header: 'Email', key: 'email', width: 25 },
             { header: 'Mobile', key: 'mobile', width: 15 },
             { header: 'Role', key: 'role', width: 10 },
-            { header: 'Coins', key: 'coins', width: 10 },
+
             { header: 'Location', key: 'location', width: 15 },
             { header: 'Address', key: 'address', width: 30 },
             { header: 'Fast Mode', key: 'fastMode', width: 10 },
@@ -82,7 +82,7 @@ export const exportData = async (req, res, next) => {
                 email: user.email,
                 mobile: user.mobile || '',
                 role: user.role,
-                coins: user.coins,
+
                 location: user.location || '',
                 address: addressStr,
                 fastMode: user.isFastMode ? 'Yes' : 'No',

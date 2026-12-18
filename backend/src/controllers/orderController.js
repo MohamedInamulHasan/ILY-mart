@@ -55,7 +55,7 @@ export const createOrder = async (req, res, next) => {
 
         console.log('📦 Creating new order for user:', req.user?._id);
 
-        // Check for bonus coins (Free Delivery)
+        // Delivery fee & Gold (Free Delivery) calculation
         let finalShipping = shipping;
         let finalTotal = total;
 
@@ -83,21 +83,8 @@ export const createOrder = async (req, res, next) => {
         if (isAllGoldProducts) {
             console.log('⚡ All items are Gold products. Waiving delivery charge.');
             finalShipping = 0;
-            // No need to deduct coins if all items are Gold Products
             // Recalculate total if shipping was included
             finalTotal = Number(subtotal) + Number(tax) - Number(discount);
-        } else if (req.user?._id) {
-            // Check for bonus coins (Free Delivery) if NOT all Gold
-            const user = await User.findById(req.user._id);
-            if (user && user.coins > 0 && Number(shipping) > 0) {
-                console.log(`💰 User ${user._id} used 1 coin for free delivery. Remaining: ${user.coins - 1}`);
-                user.coins -= 1;
-                await user.save();
-
-                // Adjust order totals
-                finalShipping = 0;
-                finalTotal = Number(subtotal) + Number(tax) - Number(discount); // Recalculate total without shipping
-            }
         }
 
         const orderData = {
@@ -467,39 +454,6 @@ export const updateOrderStatus = async (req, res, next) => {
         // Check if we are cancelling the order
         if (req.body.status === 'Cancelled' && order.status !== 'Cancelled') {
             console.log(`❌ Cancelling order ${order._id}. Current shipping: ${order.shipping}, Status: ${order.status}`);
-            try {
-                // Check if coins were used (implied by shipping === 0)
-                // But verify it wasn't a Gold Order
-                let isGoldOrder = false;
-                try {
-                    const productIds = (order.items || []).map(i => i.product).filter(Boolean);
-                    if (productIds.length > 0) {
-                        const Product = (await import('../models/Product.js')).default;
-                        const goldProds = await Product.find({ _id: { $in: productIds } }).select('isGold');
-                        const isAllFromDb = goldProds.length === productIds.length && goldProds.every(p => p.isGold);
-                        const isAllFromItems = (order.items || []).every(item => item.isGold);
-                        isGoldOrder = isAllFromDb || isAllFromItems;
-                    }
-                } catch (gErr) {
-                    console.warn('Gold product check failed, continuing cancellation:', gErr.message);
-                }
-
-                if (order.shipping === 0 && !isGoldOrder) {
-                    const user = await User.findById(order.user);
-                    if (user) {
-                        const oldCoins = user.coins || 0;
-                        user.coins = oldCoins + 1;
-                        await user.save();
-                        console.log(`💰 Refunded 1 coin to user ${user._id} | ${oldCoins} -> ${user.coins} | Order: ${order._id}`);
-                    } else {
-                        console.error(`⚠️ User ${order.user} not found for coin refund.`);
-                    }
-                } else {
-                    console.log(`ℹ️ No coin refund needed (Shipping: ${order.shipping}).`);
-                }
-            } catch (coinErr) {
-                console.error('Error during coin refund check:', coinErr);
-            }
         }
 
         order.status = req.body.status || order.status;

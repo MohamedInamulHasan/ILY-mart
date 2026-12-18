@@ -40,7 +40,6 @@ import { formatOrderDateTime, formatOrderBannerTime, formatDeliveryTime } from '
 import { openExternalLink } from '../../utils/linkHelper';
 import { API_BASE_URL } from '../../utils/api';
 import LogoutModal from '../../components/LogoutModal';
-import { CartoonCoin } from '../../components/CartoonCoin';
 import ShineActionButton from '../../components/ShineActionButton';
 import SwipeActionButton from '../../components/SwipeActionButton';
 import DeliveryPorterCard from '../../components/DeliveryPorterCard';
@@ -938,7 +937,6 @@ const DeliveryDashboard = () => {
                                                             <span className="text-3xl sm:text-4xl font-black text-black dark:text-white tracking-tight uppercase">
                                                                 {t('Free Delivery')}
                                                             </span>
-                                                            <CartoonCoin size={28} />
                                                         </div>
                                                     ) : (
                                                         <div className="text-4xl sm:text-5xl font-black text-black dark:text-white tracking-tight font-sans">

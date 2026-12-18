@@ -10,7 +10,6 @@ import { renderBilingualTitle } from '../utils/titleHelpers';
 import { getStoreName, formatOrderDeliveryTime } from '../utils/storeHelpers';
 import { API_BASE_URL } from '../utils/api';
 import { startIncomingOrderAlertSound, stopIncomingOrderAlertSound, playSuccessSound, playOrderAcceptedSound, playOrderDeliveredSound, playOrderCancelledSound } from '../utils/soundHelper';
-import { CartoonCoin } from './CartoonCoin';
 import { formatOrderBannerTime } from '../utils/dateUtils';
 import SwipeActionButton from './SwipeActionButton';
 import DeliveryStatusPopup from './DeliveryStatusPopup';
@@ -352,7 +351,6 @@ const IncomingOrderModal = ({
                                     <span className="text-3xl sm:text-4xl font-black text-black dark:text-white tracking-tight uppercase">
                                         {t('Free Delivery')}
                                     </span>
-                                    <CartoonCoin size={28} />
                                 </div>
                             ) : (
                                 <div className="text-4xl sm:text-5xl font-black text-black dark:text-white tracking-tight font-sans">

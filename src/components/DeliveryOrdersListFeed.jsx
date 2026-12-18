@@ -5,7 +5,6 @@ import { useLanguage } from '../context/LanguageContext';
 import { useUpdateOrderStatus, useDeleteOrder } from '../hooks/queries/useOrders';
 import { useDeletePorterRequest } from '../hooks/queries/usePorterRequests';
 import { playSuccessSound } from '../utils/soundHelper';
-import { CartoonCoin } from './CartoonCoin';
 import SwipeActionButton from './SwipeActionButton';
 import DeliveryPorterCard from './DeliveryPorterCard';
 import { formatOrderBannerTime } from '../utils/dateUtils';
@@ -310,7 +309,6 @@ const DeliveryOrdersListFeed = ({
                                             <span className="text-3xl sm:text-4xl font-black text-black dark:text-white tracking-tight uppercase">
                                                 {t('Free Delivery')}
                                             </span>
-                                            <CartoonCoin size={28} />
                                         </div>
                                     ) : (
                                         <div className="text-4xl sm:text-5xl font-black text-black dark:text-white tracking-tight font-sans">

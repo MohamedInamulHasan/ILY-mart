@@ -23,7 +23,6 @@ import { renderBilingualTitle, getSelectedUnitDisplay } from '../../utils/titleH
 import { getStoreName } from '../../utils/storeHelpers';
 import { getUserRoles } from '../../utils/userHelpers';
 import { formatOrderBannerTime, formatOrderDateTime } from '../../utils/dateUtils';
-import { CartoonCoin } from '../../components/CartoonCoin';
 import SwipeActionButton from '../../components/SwipeActionButton';
 import DeliveryStatusPopup from '../../components/DeliveryStatusPopup';
 import { useDriverLocation, optimizeDeliveryRoute } from '../../utils/deliveryRouteHelper';
@@ -740,9 +739,6 @@ const DeliveryActiveOrder = () => {
                             {Number(deliveryCharge) <= 0 ? (
                                 <div className="text-right">
                                     <span className="text-[#2E5A2E] dark:text-[#CBF9B2] font-bold">{t('FREE')}</span>
-                                    <p className="text-[11px] text-amber-700 dark:text-amber-400 font-bold flex items-center justify-end gap-1.5">
-                                        <CartoonCoin size={17} /> <span>{t('Coin Applied')}</span>
-                                    </p>
                                 </div>
                             ) : (
                                 <span className="font-medium text-gray-900 dark:text-white">₹{Number(deliveryCharge).toFixed(0)}</span>

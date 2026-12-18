@@ -33,7 +33,7 @@ const Checkout = () => {
     const directPurchase = location.state?.directPurchase;
     const { cartItems, cartTotal, clearCart, removeFromCart, cartCount } = useCart();
     const { user, setUser, loading: authLoading, updateGuest } = useAuth();
-    const { data: userProfile } = useUserProfile(); // Fetch fresh user data with coins
+    const { data: userProfile } = useUserProfile();
     const { t, language } = useLanguage();
     const { stores, updateUser, settings, categories: dataCategories, fetchSettings, addOrder, setIsFooterHidden } = useData();
     const { data: queryCategories = [] } = useCategories();
@@ -675,14 +675,7 @@ const Checkout = () => {
                 markOrderPlaced();
                 setShowSuccessModal(true);
 
-                if (finalDeliveryCharge === 0 && !isOnlyFreeProducts) {
-                    setUser(prev => ({
-                        ...prev,
-                        coins: Math.max((prev?.coins || 0) - 1, 0),
-                        location: newOrder.shippingAddress.location || prev?.location
-                    }));
-                    queryClient.invalidateQueries(['user-profile']);
-                } else if (newOrder.shippingAddress.location) {
+                if (newOrder.shippingAddress.location) {
                     setUser(prev => ({ ...prev, location: newOrder.shippingAddress.location }));
                 }
 
@@ -724,7 +717,7 @@ const Checkout = () => {
         return null;
     }
 
-    // Use userProfile for fresh coin data, fallback to user from auth
+    // Use userProfile for fresh user data, fallback to user from auth
     const currentUser = userProfile?.data || user;
     const isItemFree = (item) => Boolean(
         item && (item.isGold === true || (item.product && item.product.isGold === true) || item.deliveryCharge === 0 || item.isFreeDelivery === true || item.freeDelivery === true)

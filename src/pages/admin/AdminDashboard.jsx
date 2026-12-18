@@ -1,6 +1,5 @@
 import RichDescriptionEditor from '../../components/RichDescriptionEditor';
 import { parseProductDescription, serializeProductDescription } from '../../utils/descriptionHelper';
-import { CartoonCoin } from '../../components/CartoonCoin';
 import { getUserRoles } from '../../utils/userHelpers';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -42,11 +41,6 @@ import {
     Truck,
     Copy,
     LogOut,
-    Gift,
-    Coins,
-    AlertCircle,
-    Power,
-    ShieldAlert,
     Eye,
     EyeOff
 } from 'lucide-react';
@@ -160,8 +154,6 @@ const AdminDashboard = () => {
                 return <SettingsManagement />;
             case 'delivery-boys':
                 return <DeliveryBoyManagement />;
-            case 'signup-bonus':
-                return <SignupBonusManagement />;
             default:
                 return <ProductManagement />;
         }
@@ -529,16 +521,6 @@ const AdminDashboard = () => {
                         active={false}
                         onClick={handleExport}
                     />
-                    {/* Signup Bonus Link */}
-                    {isAdmin && (
-                        <SidebarItem
-                            icon={<Gift size={20} />}
-                            label={t('Signup Bonus')}
-                            id="signup-bonus"
-                            active={activeTab === 'signup-bonus'}
-                            onClick={setActiveTab}
-                        />
-                    )}
 
                     <SidebarItem
                         icon={<MapPin size={20} />}
@@ -588,186 +570,6 @@ const AdminDashboard = () => {
     );
 };
 
-const SignupBonusManagement = () => {
-    const { t } = useLanguage();
-    const [config, setConfig] = useState({ isEnabled: false, remainingLimit: 0 });
-    const [inputLimit, setInputLimit] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [message, setMessage] = useState({ type: '', text: '' });
-
-    const fetchConfig = async () => {
-        try {
-            const res = await apiService.settings.get('signup_bonus');
-            if (res.success && res.data) {
-                const val = res.data.value || { isEnabled: false, remainingLimit: 0 };
-                setConfig(val);
-                setInputLimit(val.remainingLimit?.toString() || '0');
-            }
-        } catch (err) {
-            console.error('Failed to fetch signup bonus config');
-        }
-    };
-
-    useEffect(() => {
-        fetchConfig();
-    }, []);
-
-    const showToast = (type, text) => {
-        setMessage({ type, text });
-        setTimeout(() => setMessage({ type: '', text: '' }), 3000);
-    };
-
-    const handleUpdate = async () => {
-        if (loading) return;
-        setLoading(true);
-        const newLimit = parseInt(inputLimit) || 0;
-        const newValue = { isEnabled: true, remainingLimit: newLimit, bonusAmount: 1 };
-        try {
-            await apiService.settings.update('signup_bonus', newValue);
-            setConfig(newValue);
-            showToast('success', t('Signup bonus system activated!'));
-        } catch (err) {
-            showToast('error', t('Failed to update settings'));
-        }
-        setLoading(false);
-    };
-
-    const toggleOff = async () => {
-        if (loading) return;
-        setLoading(true);
-        const newValue = { ...config, isEnabled: false };
-        try {
-            await apiService.settings.update('signup_bonus', newValue);
-            setConfig(newValue);
-            showToast('success', t('Signup bonus system deactivated'));
-        } catch (err) {
-            showToast('error', t('Failed to update settings'));
-        }
-        setLoading(false);
-    };
-
-    return (
-        <div className="max-w-7xl mx-auto w-full animate-fade-in">
-            <div className="flex items-center gap-3 mb-8">
-                <div className="p-3 bg-[#CBF9B2] rounded-2xl">
-                    <Gift className="text-[#2E5A2E]" size={24} />
-                </div>
-                <div>
-                    <h2 className="text-2xl font-normal text-gray-900 dark:text-white">{t('Signup Bonus Settings')}</h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{t('Manage automated rewards for new registrations')}</p>
-                </div>
-            </div>
-
-            {message.text && (
-                <div className={`mb-6 p-4 rounded-xl flex items-center gap-3 animate-fade-in border ${message.type === 'success' ? 'bg-[#CBF9B2]/20 text-[#2E5A2E] border-[#CBF9B2]' : 'bg-gray-50 text-gray-600 border-gray-100 dark:bg-gray-800/50 dark:border-gray-700'}`}>
-                    {message.type === 'success' ? <CheckCircle size={20} /> : <AlertCircle size={20} />}
-                    <span className="font-medium text-sm">{message.text}</span>
-                </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                {/* Status Card */}
-                <div className={`p-8 rounded-[2rem] border transition-all ${config.isEnabled ? 'bg-[#CBF9B2]/10 border-[#CBF9B2]' : 'bg-gray-50 border-gray-100 dark:bg-gray-800/50 dark:border-gray-700'}`}>
-                    <div className="flex items-center justify-between mb-4">
-                        <span className="text-[10px] font-normal text-[#2E5A2E]/50 uppercase tracking-[0.2em]">{t('Current Status')}</span>
-                        <div className={`w-2.5 h-2.5 rounded-full ${config.isEnabled ? 'bg-[#2E5A2E] animate-pulse' : 'bg-gray-300'}`}></div>
-                    </div>
-                    <div className="text-4xl font-normal mb-1 flex items-center gap-2">
-                        {config.isEnabled ? (
-                            <span className="text-[#2E5A2E]">{t('ACTIVE')}</span>
-                        ) : (
-                            <span className="text-gray-400">{t('INACTIVE')}</span>
-                        )}
-                    </div>
-                    <p className="text-xs text-[#2E5A2E]/60 font-normal">
-                        {config.isEnabled ? t('System is currently rewarding new users.') : t('Bonus system is currently disabled.')}
-                    </p>
-                </div>
-
-                {/* Counter Card */}
-                <div className="p-8 bg-white dark:bg-gray-800 rounded-[2rem] border border-gray-100 dark:border-gray-700">
-                    <div className="flex items-center justify-between mb-4">
-                        <span className="text-[10px] font-normal text-gray-400 uppercase tracking-[0.2em]">{t('Remaining Rewards')}</span>
-                        <Coins className="text-[#2E5A2E]" size={20} />
-                    </div>
-                    <div className="text-5xl font-normal text-gray-900 dark:text-white mb-1 tracking-tighter">
-                        {config.remainingLimit}
-                    </div>
-                    <p className="text-xs text-gray-400 font-normal">
-                        {t('Available bonus slots')}
-                    </p>
-                </div>
-            </div>
-
-            <div className="bg-white dark:bg-gray-800 rounded-[2rem] border border-gray-100 dark:border-gray-700 overflow-hidden mb-12">
-                <div className="p-8">
-                    <h3 className="text-lg font-normal text-gray-900 dark:text-white mb-8 flex items-center gap-2">
-                        <Settings className="text-[#2E5A2E]" size={20} />
-                        {t('Configure System')}
-                    </h3>
-                    
-                    <div className="space-y-8">
-                        <div>
-                            <label className="block text-xs font-normal text-[#2E5A2E] uppercase tracking-widest mb-3 ml-1">
-                                {t('Set User Limit')}
-                            </label>
-                            <div className="flex flex-col sm:flex-row gap-4">
-                                <div className="relative flex-1">
-                                    <Users className="absolute left-5 top-1/2 -translate-y-1/2 text-[#2E5A2E]/30" size={20} />
-                                    <input 
-                                        type="number" 
-                                        value={inputLimit}
-                                        onChange={(e) => setInputLimit(e.target.value)}
-                                        placeholder="e.g. 50"
-                                        className="w-full pl-14 pr-6 py-4 bg-gray-50/50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-700 rounded-2xl outline-none focus:ring-2 focus:ring-[#2E5A2E]/20 dark:text-white text-xl font-normal transition-all"
-                                    />
-                                </div>
-                                <button 
-                                    onClick={handleUpdate}
-                                    disabled={loading}
-                                    className="px-10 py-4 bg-[#2E5A2E] hover:bg-[#1a381a] text-white font-normal rounded-2xl transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 group whitespace-nowrap"
-                                >
-                                    {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Power size={20} className="group-hover:rotate-12 transition-transform" />}
-                                    {t('Apply & Start')}
-                                </button>
-                            </div>
-                            <p className="mt-4 text-[11px] text-[#2E5A2E]/50 font-medium leading-relaxed">
-                                {t('Once activated, the system will reward new registrations until the limit is reached.')}
-                            </p>
-                        </div>
-
-                        {config.isEnabled && (
-                            <div className="pt-8 border-t border-gray-50 dark:border-gray-700/50">
-                                <button 
-                                    onClick={toggleOff}
-                                    disabled={loading}
-                                    className="w-full py-4 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-2xl transition-all flex items-center justify-center gap-2 border border-red-50 shadow-sm"
-                                >
-                                    <AlertCircle size={20} />
-                                    {t('Emergency Deactivation')}
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                <div className="bg-gray-50 dark:bg-gray-900/50 p-6 border-t border-gray-100 dark:border-gray-700">
-                    <div className="flex items-start gap-4">
-                        <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                            <ShieldAlert className="text-blue-600 dark:text-blue-400" size={20} />
-                        </div>
-                        <div>
-                            <h4 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">{t('Important Note')}</h4>
-                            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-                                {t('The bonus (1 Gold Coin) is awarded ONLY on the FIRST registration of an email address or Google account. If a user already exists, no coin will be awarded even if the system is active.')}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-};
 
 const SidebarItem = ({ icon, label, id, active, onClick, hidden = false }) => {
     if (hidden) return null;
@@ -3672,7 +3474,7 @@ const UserManagement = () => {
             role: Array.isArray(user.role) ? user.role : [user.role || 'customer'],
             storeId: user.storeId?._id || user.storeId || '',
             serviceId: user.serviceId?._id || user.serviceId || '',
-            coins: user.coins || 0,
+
             location: user.location || '',
             deliveryId: user.deliveryId || user.deliverySettings?.deliveryId || '',
             deliverySettings: user.deliverySettings || {
@@ -4078,16 +3880,7 @@ const UserManagement = () => {
                                                                 placeholder={t('Enter location')}
                                                             />
                                                         </div>
-                                                        <div>
-                                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('Bonus Coins')}</label>
-                                                            <input
-                                                                type="number"
-                                                                min="0"
-                                                                value={formData.coins}
-                                                                onChange={(e) => setFormData({ ...formData, coins: parseInt(e.target.value) || 0 })}
-                                                                className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white"
-                                                            />
-                                                        </div>
+
                                                     </div>
                                                     <div className="flex gap-2 justify-end">
                                                         <button
@@ -4107,10 +3900,7 @@ const UserManagement = () => {
                                                 </div>
                                             ) : (
                                                 <div className="flex gap-2 justify-end items-center">
-                                                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 shadow-sm mr-2">
-                                                        <CartoonCoin size={18} />
-                                                        <span className="font-extrabold text-amber-900 dark:text-amber-300 text-xs">{user.coins || 0}</span>
-                                                    </div>
+
                                                     <button
                                                         onClick={() => handleEdit(user)}
                                                         className="p-2 text-[#2E5A2E] hover:bg-[#E8F5E9] rounded-xl transition-colors"
