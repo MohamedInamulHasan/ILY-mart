@@ -337,7 +337,7 @@ export const CartProvider = ({ children }) => {
             {/* Single Store Restriction Reminder Modal — Clean Popup Card */}
             {showStoreReminder && (
                 <div 
-                    className="fixed inset-0 bg-black/70 z-[9999] flex flex-col items-center justify-center overflow-hidden px-4 pb-24 animate-in fade-in duration-150 pointer-events-auto transform-gpu"
+                    className="fixed inset-0 bg-black/70 z-[9999] flex flex-col items-center justify-center overflow-hidden px-4 animate-in fade-in duration-150 pointer-events-auto transform-gpu"
                     onClick={(e) => { if (e.target === e.currentTarget) setShowStoreReminder(false); }}
                 >
                     <motion.div 

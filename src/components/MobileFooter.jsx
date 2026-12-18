@@ -98,7 +98,7 @@ const ProfileIcon = ({ isActive, activeColor = 'white', size = 23 }) => (
 
 const MobileFooter = () => {
     const location = useLocation();
-    const { cartCount, showStoreReminder, setShowStoreReminder } = useCart();
+    const { cartCount } = useCart();
     const { theme } = useTheme();
     const isDark = theme === 'dark';
     const activeIconColor = isDark ? '#111827' : 'white';
@@ -137,13 +137,13 @@ const MobileFooter = () => {
 
     const allowedFooterRoutes = ['/', '/store', '/cart', '/profile', '/categories'];
     const isAllowedRoute = (pathname) => allowedFooterRoutes.includes(pathname) || pathname.startsWith('/category/') || pathname.startsWith('/main-category');
-    if ((!isAllowedRoute(location.pathname) && !showStoreReminder) || isKeyboardOpen) {
+    if (!isAllowedRoute(location.pathname) || isKeyboardOpen) {
         return null;
     }
 
     return (
         <div 
-            className={`fixed ${showStoreReminder ? 'z-[10000]' : 'z-50'} left-1/2 -translate-x-1/2 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-auto md:right-6 md:translate-x-0 select-none`}
+            className="fixed z-50 left-1/2 -translate-x-1/2 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:left-auto md:right-6 md:translate-x-0 select-none"
             style={{ 
                 bottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))',
                 WebkitTapHighlightColor: 'transparent',
@@ -157,16 +157,12 @@ const MobileFooter = () => {
                 {navItems.map((item) => {
                     const active = isActive(item.path);
                     const isCartItem = item.path === '/cart';
-                    const highlightCart = isCartItem && showStoreReminder;
                     return (
                         <Link
                             key={item.label}
                             to={item.path}
                             tabIndex={-1}
                             onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                                if (showStoreReminder) setShowStoreReminder(false);
-                            }}
                             style={{ 
                                 WebkitTapHighlightColor: 'transparent',
                                 outline: 'none',
@@ -175,20 +171,14 @@ const MobileFooter = () => {
                                 WebkitUserSelect: 'none',
                                 WebkitTouchCallout: 'none'
                             }}
-                            className={`relative flex items-center justify-center outline-none focus:outline-none ring-0 border-0 no-underline select-none min-w-[56px] sm:min-w-[62px] h-[52px] sm:h-[56px] rounded-full transition-all duration-200 ${
-                                highlightCart
-                                    ? 'bg-[#CBF9B2] text-gray-900 ring-2 ring-[#2E5A2E] dark:ring-[#CBF9B2] shadow-[0_0_24px_rgba(203,249,178,0.95)] scale-110 z-20'
-                                    : showStoreReminder
-                                        ? 'opacity-35 pointer-events-none'
-                                        : ''
-                            }`}
+                            className="relative flex items-center justify-center outline-none focus:outline-none ring-0 border-0 no-underline select-none min-w-[56px] sm:min-w-[62px] h-[52px] sm:h-[56px]"
                         >
                             {isCartItem && cartCount > 0 && (
                                 <span className="absolute -top-0.5 right-0.5 z-20 bg-red-500 text-white text-[9.5px] font-bold h-[18px] min-w-[18px] px-1 rounded-full flex items-center justify-center shadow-sm border-2 border-white dark:border-gray-900 leading-none">
                                     {cartCount}
                                 </span>
                             )}
-                            {active && !highlightCart ? (
+                            {active ? (
                                 <div className="relative w-12 h-12 sm:w-[52px] sm:h-[52px] flex items-center justify-center">
                                     <motion.div 
                                         layoutId="footerActiveBubble"
@@ -201,12 +191,12 @@ const MobileFooter = () => {
                                     </div>
                                 </div>
                             ) : (
-                                <div className={`flex flex-col items-center justify-center select-none ${highlightCart ? 'text-[#2E5A2E] font-bold' : 'text-black dark:text-white'}`}>
+                                <div className="flex flex-col items-center justify-center text-black dark:text-white select-none">
                                     <div className="w-6 h-6 sm:w-6.5 sm:h-6.5 flex items-center justify-center">
                                         <item.icon isActive={false} activeColor={activeIconColor} size={23} />
                                     </div>
                                     <span 
-                                        className={`text-[9.5px] sm:text-[10px] tracking-tight leading-none mt-0.5 select-none whitespace-nowrap ${highlightCart ? 'font-bold' : 'font-normal'}`}
+                                        className="text-[9.5px] sm:text-[10px] font-normal tracking-tight leading-none mt-0.5 select-none whitespace-nowrap"
                                         style={{ WebkitTapHighlightColor: 'transparent' }}
                                     >
                                         {t(item.label)}
