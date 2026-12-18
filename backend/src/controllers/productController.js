@@ -176,6 +176,30 @@ export const getProduct = async (req, res, next) => {
 // @desc    Create new product
 // @route   POST /api/products
 // @access  Private/Admin
+const normalizeProductPricing = (payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    if (typeof payload.price === 'string') {
+        const rangeMatch = payload.price.trim().match(/^(\d+(?:\.\d+)?)\s*(?:-|\u2013|\u2014|to)\s*(\d+(?:\.\d+)?)$/i);
+        if (rangeMatch) {
+            const a = Number(rangeMatch[1]);
+            const b = Number(rangeMatch[2]);
+            payload.price = Math.min(a, b);
+            payload.maxPrice = Math.max(a, b) > payload.price ? Math.max(a, b) : null;
+            return;
+        }
+        if (payload.price.trim() !== '' && !isNaN(Number(payload.price))) {
+            payload.price = Number(payload.price);
+        }
+    }
+    if (payload.maxPrice === '' || payload.maxPrice === undefined || payload.maxPrice === null) {
+        payload.maxPrice = null;
+        return;
+    }
+    const parsedMax = Number(payload.maxPrice);
+    const parsedMin = Number(payload.price);
+    payload.maxPrice = (!isNaN(parsedMax) && !isNaN(parsedMin) && parsedMax > parsedMin) ? parsedMax : null;
+};
+
 export const createProduct = async (req, res, next) => {
     try {
         // Store Admin Restriction: Enforce storeId (only for non-superadmin store admins)
@@ -202,6 +226,7 @@ export const createProduct = async (req, res, next) => {
             req.body.images = [req.body.image];
         }
 
+        normalizeProductPricing(req.body);
         const product = await Product.create(req.body);
 
         res.status(201).json({
@@ -224,6 +249,7 @@ export const updateProduct = async (req, res, next) => {
     try {
         // Prevent overwriting existing image with empty string
         const updateData = { ...req.body };
+        if (updateData.price !== undefined || updateData.maxPrice !== undefined) normalizeProductPricing(updateData);
         if (!updateData.image) {
             delete updateData.image;
         }

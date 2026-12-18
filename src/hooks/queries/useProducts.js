@@ -37,6 +37,7 @@ const setCachedProducts = (list) => {
                 id: p._id || p.id,
                 title: p.title,
                 price: p.price,
+                maxPrice: p.maxPrice ?? null,
                 category: p.category,
                 subcategory: p.subcategory,
                 image: p.image,

@@ -59,7 +59,7 @@ import StoreManagement from './StoreManagement';
 import SettingsManagement from './SettingsManagement';
 import ServiceManagement from './ServiceManagement'; import PorterManagement from './PorterManagement';
 import useCloudinaryUpload from '../../hooks/useCloudinaryUpload';
-import { isProductScheduled, formatOrderDeliveryTime } from '../../utils/storeHelpers';
+import { isProductScheduled, formatOrderDeliveryTime, parseProductPriceInput, formatProductPriceInput, formatProductPriceDisplay } from '../../utils/storeHelpers';
 import { openExternalLink } from '../../utils/linkHelper';
 import { renderBilingualTitle, getAdButtonText } from '../../utils/titleHelpers';
 
@@ -998,7 +998,7 @@ const ProductManagement = () => {
         }
         setFormData({
             title: product.title,
-            price: product.price,
+            price: formatProductPriceInput(product),
             category: product.category,
             subcategory: Array.isArray(product.subcategory) ? product.subcategory : (product.subcategory ? [product.subcategory] : []),
             storeId: product.storeId || '',
@@ -1080,12 +1080,19 @@ const ProductManagement = () => {
             }
         }
 
+        const parsedPrice = parseProductPriceInput(formData.price);
+        if (!parsedPrice.valid) {
+            alert(t('Please enter a valid price (e.g., 50 or 55 - 60)'));
+            return;
+        }
+
         const productData = {
             title: formData.title,
             description: updatedDescription || formData.description,
             category: canonicalCat,
             subcategory: cleanSubcategories, // Added subcategory
-            price: parseFloat(formData.price),
+            price: parsedPrice.price,
+            maxPrice: parsedPrice.maxPrice,
             image: formData.image || imagesArray[0], // Main image (required)
             images: imagesArray, // Array of images (optional)
             stock: parseInt(formData.stock) || 0,
@@ -1523,13 +1530,14 @@ const ProductManagement = () => {
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('Price')}</label>
                                 <input
-                                    type="number"
+                                    type="text"
                                     value={formData.price}
                                     onChange={(e) => setFormData({ ...formData, price: e.target.value })}
                                     className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-[#7CA90E] outline-none"
-                                    placeholder="0.00"
+                                    placeholder="e.g., 50 or 55 - 60"
                                     required
                                 />
+                                <p className="text-xs text-gray-400 dark:text-gray-400 mt-1">{t('Enter fixed price (e.g., 50) or range (e.g., 55 - 60)')}</p>
                             </div>
 
                             {(() => {

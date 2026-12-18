@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { renderBilingualTitle } from '../utils/titleHelpers';
 import { Plus, ArrowLeft, Minus, ShoppingCart, ChevronLeft, ChevronRight, Star, Share2, Bookmark, Store as StoreIcon, Phone } from 'lucide-react';
-import { isStoreOpen, isProductScheduled } from '../utils/storeHelpers';
+import { isStoreOpen, isProductScheduled, formatProductPriceDisplay } from '../utils/storeHelpers';
 import { isCategoryPreview } from '../utils/categoryHelpers';
 import { useCategories } from '../hooks/queries/useCategories';
 import { useStores } from '../hooks/queries/useStores';
@@ -250,7 +250,7 @@ const ProductDetails = () => {
     const handleShare = async () => {
         try {
             const shareTitle = t(product, 'title') || product.title;
-            const sharePrice = Number(product.price).toFixed(0);
+            const sharePrice = formatProductPriceDisplay(product);
             const shareUrl = window.location.href;
             const shareText = `${t('Checkout this')} ${shareTitle} ${t('for only')} ₹${sharePrice} ${t('on')} ILY mart!`;
 
@@ -311,7 +311,7 @@ const ProductDetails = () => {
     }
     
     const images = product.images || [product.image];
-    const totalPrice = (Number(product.price) * (quantity || 1)).toFixed(0);
+    const totalPriceDisplay = formatProductPriceDisplay(product, quantity || 1);
 
     // Availability Logic (Manual + Time-based)
     const isManualAvailable = product.isAvailable !== false;
@@ -418,7 +418,7 @@ const ProductDetails = () => {
                         <div className="flex flex-col">
                             <div className="flex items-center gap-3">
                                 <div className="inline-flex items-center justify-center px-3.5 py-1.5 sm:py-2 rounded-[6px] bg-gradient-to-b from-[#16A34A] to-[#0D7A31] text-white font-black text-xl sm:text-2xl shadow-[0_3px_0_#064e1d] border-t border-white/35 tracking-tight select-none leading-none">
-                                    ₹{totalPrice}
+                                    {totalPriceDisplay}
                                 </div>
                                 {isFreeDelivery && (
                                     <span className="inline-block bg-[#E11D48] dark:bg-[#BE123C] text-white text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-[4px] shadow-xs select-none">
