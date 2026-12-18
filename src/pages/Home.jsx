@@ -158,18 +158,9 @@ const Home = () => {
         });
     }, [rawProducts, stores]);
 
-    // Rotate one store per category/subcategory every 30 seconds
-    const [rotationTick, setRotationTick] = useState(0);
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setRotationTick(prev => prev + 1);
-        }, 30000);
-        return () => clearInterval(timer);
-    }, []);
-
-    // Helper: group a section's products by store, prioritize open stores, and pick 1 rotating store
-    const buildRotatingSection = useCallback((key, title, seeAllUrl, rawSectionProducts) => {
-        if (!rawSectionProducts || rawSectionProducts.length === 0) return null;
+    // Helper: group a category/subcategory's products by store and return one section per store (open stores first)
+    const buildStoreSectionsForCategory = useCallback((keyPrefix, title, seeAllUrl, rawSectionProducts) => {
+        if (!rawSectionProducts || rawSectionProducts.length === 0) return [];
 
         const byStore = {};
         rawSectionProducts.forEach(product => {
@@ -188,8 +179,8 @@ const Home = () => {
             byStore[sKey].products.push(product);
         });
 
-        let storeBuckets = Object.values(byStore);
-        if (storeBuckets.length === 0) return null;
+        const storeBuckets = Object.values(byStore);
+        if (storeBuckets.length === 0) return [];
 
         // Sort open stores first, then preserve store list order
         storeBuckets.sort((a, b) => {
@@ -208,35 +199,34 @@ const Home = () => {
             return (aIdx === -1 ? 999 : aIdx) - (bIdx === -1 ? 999 : bIdx);
         });
 
-        // If at least one store is currently open, rotate only among open stores
-        const openBuckets = storeBuckets.filter(b => b.store?.isGeneral || isStoreOpen(b.store));
-        const rotatingPool = openBuckets.length > 0 ? openBuckets : storeBuckets;
-        const activeBucket = rotatingPool[rotationTick % rotatingPool.length];
+        const sections = [];
+        storeBuckets.forEach(bucket => {
+            const grouped = groupProducts(bucket.products, stores);
+            let displayProducts = [...grouped];
+            if (globalSortOrder && globalSortOrder !== 'none') {
+                displayProducts.sort((a, b) => {
+                    const priceA = Number(a.price || 0);
+                    const priceB = Number(b.price || 0);
+                    return globalSortOrder === 'lowToHigh' ? priceA - priceB : priceB - priceA;
+                });
+            }
 
-        const grouped = groupProducts(activeBucket.products, stores);
-        let displayProducts = [...grouped];
-        if (globalSortOrder && globalSortOrder !== 'none') {
-            displayProducts.sort((a, b) => {
-                const priceA = Number(a.price || 0);
-                const priceB = Number(b.price || 0);
-                return globalSortOrder === 'lowToHigh' ? priceA - priceB : priceB - priceA;
-            });
-        }
+            if (displayProducts.length > 0) {
+                sections.push({
+                    key: `${keyPrefix}-${bucket.storeId}`,
+                    title,
+                    seeAllUrl,
+                    store: bucket.store,
+                    storeId: bucket.storeId,
+                    products: displayProducts
+                });
+            }
+        });
 
-        if (displayProducts.length === 0) return null;
+        return sections;
+    }, [stores, globalSortOrder, t]);
 
-        return {
-            key,
-            title,
-            seeAllUrl,
-            store: activeBucket.store,
-            storeId: activeBucket.storeId,
-            storeCount: rotatingPool.length,
-            products: displayProducts
-        };
-    }, [stores, rotationTick, globalSortOrder, t]);
-
-    // Build Home Sections by Category / Subcategory (1 rotating store per section every 30s)
+    // Build Home Sections by Category / Subcategory, listing each store of the same category/subcategory next to each other
     const categorySections = useMemo(() => {
         if (activeProducts.length === 0 || homeCategories.length === 0) return [];
 
@@ -259,33 +249,33 @@ const Home = () => {
                         return pSubs.some(s => areSubcategoriesMatching(s, sub));
                     });
 
-                    const section = buildRotatingSection(
+                    const storeSecs = buildStoreSectionsForCategory(
                         `sub-${cat._id || catName}-${subCleanKey}`,
                         getCleanCategoryName(sub, language) || sub,
                         `/category/${encodeURIComponent(catName)}?sub=${encodeURIComponent(sub)}`,
                         matching
                     );
-                    if (section) {
+                    if (storeSecs.length > 0) {
                         seenSubKeys.add(subCleanKey);
-                        sections.push(section);
+                        sections.push(...storeSecs);
                     }
                 });
             } else {
                 const matching = activeProducts.filter(p => areCategoriesMatching(p.category, cat));
-                const section = buildRotatingSection(
+                const storeSecs = buildStoreSectionsForCategory(
                     `cat-${cat._id || catName}`,
                     getCleanCategoryName(cat, language) || catName,
                     `/category/${encodeURIComponent(catName)}`,
                     matching
                 );
-                if (section) {
-                    sections.push(section);
+                if (storeSecs.length > 0) {
+                    sections.push(...storeSecs);
                 }
             }
         });
 
         return sections;
-    }, [activeProducts, homeCategories, language, buildRotatingSection]);
+    }, [activeProducts, homeCategories, language, buildStoreSectionsForCategory]);
 
     // Only show skeleton when there is NO data at all (not even cached)
     const hasAnyProducts = (Array.isArray(rawProducts) ? rawProducts : (rawProducts?.data || [])).length > 0;
@@ -570,7 +560,7 @@ const Home = () => {
                                                 {section.title}
                                             </h3>
                                             {section.store?.name && (
-                                                <p className="text-[10.5px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                                                <p className="text-[13px] sm:text-[14px] font-semibold text-gray-600 dark:text-gray-300 truncate mt-0.5">
                                                     {t(section.store.name)}
                                                 </p>
                                             )}
@@ -584,10 +574,10 @@ const Home = () => {
                                         </Link>
                                     </div>
 
-                                    {/* Horizontal Side-Scrollable Product Cards (Single Rotating Store Every 30s) */}
+                                    {/* Horizontal Side-Scrollable Product Cards */}
                                     <div
                                         key={`${section.key}-${section.storeId}`}
-                                        className="flex overflow-x-auto scrollbar-hide gap-2.5 sm:gap-3 md:gap-4 pb-2 px-1 animate-in fade-in duration-300"
+                                        className="flex overflow-x-auto scrollbar-hide gap-2.5 sm:gap-3 md:gap-4 pb-2 px-1"
                                     >
                                         <div className="flex gap-2.5 sm:gap-3 md:gap-4">
                                             {section.products.map((product) => (
