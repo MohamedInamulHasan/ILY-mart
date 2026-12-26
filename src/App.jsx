@@ -272,7 +272,8 @@ const Layout = ({ children, onRefresh }) => {
         location.pathname === '/forgot-password' ||
         location.pathname.startsWith('/reset-password') ||
         location.pathname.startsWith('/admin') ||
-        location.pathname === '/profile';
+        location.pathname === '/profile' ||
+        location.pathname === '/edit-address';
     const shouldBlock = isMaintenanceMode && !isAdmin && !isExemptRoute;
 
     if (shouldBlock) {
