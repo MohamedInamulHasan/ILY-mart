@@ -4,7 +4,7 @@ const hostname = window.location.hostname;
 const isProduction = import.meta.env.MODE === 'production';
 
 // Directly connect to the Render production backend
-export const API_BASE_URL = 'https://homly-backend-aash.onrender.com/api';
+export const API_BASE_URL = 'https://ily-mart.onrender.com/api';
 
 if (import.meta.env.DEV) {
     console.log('%c🔗 API Configuration', 'color: #3b82f6; font-weight: bold; font-size: 14px;');

@@ -133,23 +133,22 @@ const OrderConfirmation = () => {
         console.log('📦 Creating order with data:', newOrder);
         console.log('⏰ scheduledDeliveryTime in order:', newOrder.scheduledDeliveryTime);
 
-        // INSTANT UPDATE: Immediately update UI, play sound, show success modal & clear cart
-        playOrderPlacedSound();
-        markOrderPlaced();
-        setShowSuccessModal(true);
-        if (!isDirectPurchase) {
-            clearCart();
-        }
-
-        if (newOrder.shippingAddress.location) {
-            setUser(prev => ({ ...prev, location: newOrder.shippingAddress.location }));
-        }
-
         try {
             const createdOrder = await addOrder(newOrder);
+            if (!createdOrder) throw new Error("Failed to place order. Please try again.");
             console.log('✅ Order created successfully:', createdOrder);
-            const finalId = createdOrder?._id || createdOrder?.id || instantOrderId;
+            const finalId = createdOrder._id || createdOrder.id || instantOrderId;
             setCreatedOrderId(finalId);
+
+            playOrderPlacedSound();
+            markOrderPlaced();
+            setShowSuccessModal(true);
+            if (!isDirectPurchase) {
+                clearCart();
+            }
+            if (newOrder.shippingAddress.location) {
+                setUser(prev => ({ ...prev, location: newOrder.shippingAddress.location }));
+            }
         } catch (error) {
             console.error('❌ Failed to create order:', error);
             let errorMessage = t('Failed to place order. Please try again.');

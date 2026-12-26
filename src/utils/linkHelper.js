@@ -25,7 +25,7 @@ export const openExternalLink = async (url) => {
     // If short maps link, unshorten to direct coordinates so it never times out
     if (finalUrl.includes('goo.gl') || finalUrl.includes('maps.app')) {
         try {
-            const res = await fetch(`https://homly-backend-aash.onrender.com/api/stores/resolve-map-link?url=${encodeURIComponent(finalUrl)}`);
+            const res = await fetch(`https://ily-mart.onrender.com/api/stores/resolve-map-link?url=${encodeURIComponent(finalUrl)}`);
             const data = await res.json();
             if (data?.resolvedUrl && !data.resolvedUrl.includes('maps.app.goo.gl') && !data.resolvedUrl.includes('goo.gl')) {
                 finalUrl = data.resolvedUrl;

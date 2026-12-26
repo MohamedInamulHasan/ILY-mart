@@ -633,10 +633,10 @@ const Checkout = () => {
                         adTitle: item.adTitle || null
                     })),
                     subtotal: displayTotal,
-                    shipping: finalDeliveryCharge === 0 ? baseDeliveryCharge : finalDeliveryCharge,
+                    shipping: finalDeliveryCharge,
                     tax: 0,
                     discount: 0,
-                    total: finalDeliveryCharge === 0 ? ((displayTotal || 0) + baseDeliveryCharge) : ((displayTotal || 0) + finalDeliveryCharge),
+                    total: (displayTotal || 0) + finalDeliveryCharge,
                     shippingAddress: {
                         name: formData.fullName,
                         street: formData.address,
@@ -670,19 +670,19 @@ const Checkout = () => {
                     })() : null
                 };
 
-                // INSTANT UPDATE: Immediately play sound, mark order placed & show success modal
-                playOrderPlacedSound();
-                markOrderPlaced();
-                setShowSuccessModal(true);
-
-                if (newOrder.shippingAddress.location) {
-                    setUser(prev => ({ ...prev, location: newOrder.shippingAddress.location }));
-                }
-
                 try {
                     const createdOrder = await addOrder(newOrder);
-                    const finalId = createdOrder?._id || createdOrder?.id || instantOrderId;
+                    if (!createdOrder) throw new Error("Failed to place order. Please try again.");
+                    const finalId = createdOrder._id || createdOrder.id || instantOrderId;
                     setCreatedOrderId(finalId);
+
+                    playOrderPlacedSound();
+                    markOrderPlaced();
+                    setShowSuccessModal(true);
+
+                    if (newOrder.shippingAddress.location) {
+                        setUser(prev => ({ ...prev, location: newOrder.shippingAddress.location }));
+                    }
                 } catch (error) {
                     console.error('❌ Failed to create order:', error);
                     let errorMessage = t('Failed to place order. Please try again.');

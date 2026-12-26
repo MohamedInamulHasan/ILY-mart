@@ -37,7 +37,7 @@ export const useCategories = () => {
         initialData: getCachedCategories,
         initialDataUpdatedAt: () => 0,
         staleTime: 0,
-        refetchInterval: 30000,
+        refetchInterval: 5 * 60 * 1000,
     });
 };
 

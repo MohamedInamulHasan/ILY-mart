@@ -16,7 +16,7 @@ export const useUsers = () => {
             return response.data;
         },
         staleTime: 5 * 60 * 1000,
-        refetchInterval: 5000,
+        refetchInterval: 60000,
     });
 };
 
@@ -28,7 +28,7 @@ export const useUserProfile = () => {
             return response.data;
         },
         staleTime: 10 * 1000, // 10s — profile updates should reflect quickly
-        refetchInterval: 30 * 1000, // poll every 30s instead of 5s (reduce network load)
+        refetchInterval: 60 * 1000,
     });
 };
 

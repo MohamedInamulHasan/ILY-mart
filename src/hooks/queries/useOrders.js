@@ -33,7 +33,7 @@ export const useOrders = (params = {}, options = {}) => {
         },
         enabled: isEnabled,
         staleTime: 5 * 1000,
-        refetchInterval: hasToken ? 3000 : false,
+        refetchInterval: hasToken ? 20000 : false,
         ...options
     });
 };
@@ -46,7 +46,7 @@ export const useOrder = (id) => {
             return response.data;
         },
         enabled: !!id,
-        refetchInterval: 5000, // Auto-refresh details every 5 seconds
+        refetchInterval: 15000, // Fallback refresh (Socket.IO updates immediately)
     });
 };
 

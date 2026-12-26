@@ -15,7 +15,7 @@ export const useServiceRequests = () => {
             return response;
         },
         staleTime: 5 * 60 * 1000,
-        refetchInterval: 5000,
+        refetchInterval: 60000,
     });
 };
 

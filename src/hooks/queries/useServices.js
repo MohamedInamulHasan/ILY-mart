@@ -20,7 +20,7 @@ export const useServices = () => {
         },
         staleTime: 10 * 60 * 1000, // 10 minutes - data stays fresh longer
         gcTime: 15 * 60 * 1000,     // 15 minutes - keep in cache longer
-        refetchInterval: 5000,
+        refetchInterval: 60000,
     });
 };
 
@@ -32,7 +32,7 @@ export const useService = (id) => {
             return response;
         },
         enabled: !!id,
-        refetchInterval: 5000,
+        refetchInterval: 60000,
     });
 };
 
@@ -93,7 +93,7 @@ export const useServiceItems = (serviceId, params = {}) => {
         enabled: !!serviceId,
         staleTime: 10 * 60 * 1000, // 10 minutes
         gcTime: 15 * 60 * 1000,     // 15 minutes
-        refetchInterval: 5000,
+        refetchInterval: 60000,
     });
 };
 

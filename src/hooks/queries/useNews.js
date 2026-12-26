@@ -14,7 +14,7 @@ export const useNews = () => {
             return response.data;
         },
         staleTime: 10 * 60 * 1000,
-        refetchInterval: 5000,
+        refetchInterval: 60000,
     });
 };
 

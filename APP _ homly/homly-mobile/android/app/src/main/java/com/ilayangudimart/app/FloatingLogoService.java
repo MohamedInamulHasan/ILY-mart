@@ -156,8 +156,8 @@ public class FloatingLogoService extends Service {
     private int currentPendingOrderIndex = 0;
     private boolean isGapWaiting = false;
 
-    private static final String ORDERS_API_URL = "https://homly-backend-aash.onrender.com/api/orders";
-    private static final String PORTER_API_URL = "https://homly-backend-aash.onrender.com/api/porter";
+    private static final String ORDERS_API_URL = "https://ily-mart.onrender.com/api/orders";
+    private static final String PORTER_API_URL = "https://ily-mart.onrender.com/api/porter";
     private static final String NOTIFICATION_CHANNEL_ID = "ily_mart_delivery_partner_overlay";
     private static final String ALERT_CHANNEL_ID = "ily_mart_delivery_high_priority_alert";
 

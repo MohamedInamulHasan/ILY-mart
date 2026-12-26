@@ -16,7 +16,7 @@ export const useAds = () => {
             return response.data;
         },
         staleTime: 10 * 60 * 1000,
-        refetchInterval: 60000,
+        refetchInterval: 5 * 60 * 1000,
     });
 };
 

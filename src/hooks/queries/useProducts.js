@@ -74,7 +74,7 @@ export const useProducts = (params = DEFAULT_PARAMS) => {
         initialData: isDefaultQuery ? getCachedProducts : undefined,
         initialDataUpdatedAt: () => 0, // Immediately stale so it refetches in background
         staleTime: 60 * 1000, 
-        refetchInterval: 60000,
+        refetchInterval: 5 * 60 * 1000,
         retry: 2, 
         onError: (err) => console.error("❌ useProducts Fetch Error:", err)
     });
@@ -88,7 +88,7 @@ export const useProduct = (id) => {
             return response.data;
         },
         enabled: !!id, // Only run if ID is provided
-        refetchInterval: 5000,
+        refetchInterval: 30000,
     });
 };
 

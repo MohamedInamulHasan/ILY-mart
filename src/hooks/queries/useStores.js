@@ -39,7 +39,7 @@ export const useStores = () => {
         initialData: getCachedStores,
         initialDataUpdatedAt: () => 0,
         staleTime: 60 * 1000,
-        refetchInterval: 60000,
+        refetchInterval: 5 * 60 * 1000,
     });
 };
 
@@ -51,7 +51,7 @@ export const useStore = (id) => {
             return response.data;
         },
         enabled: !!id,
-        refetchInterval: 5000,
+        refetchInterval: 30000,
     });
 };
 

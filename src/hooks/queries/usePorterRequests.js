@@ -20,7 +20,7 @@ export const usePorterRequests = (options = {}) => {
         },
         enabled: isEnabled,
         staleTime: 5 * 1000,
-        refetchInterval: hasToken ? 3000 : false,
+        refetchInterval: hasToken ? 20000 : false,
         ...options
     });
 };
@@ -33,7 +33,7 @@ export const usePorterRequest = (id) => {
             return response?.data || response;
         },
         enabled: !!id,
-        refetchInterval: 5000
+        refetchInterval: 15000
     });
 };
 
