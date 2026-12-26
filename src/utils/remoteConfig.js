@@ -1,7 +1,7 @@
 import { setOverlayApiBaseUrl } from './floatingOverlay';
 
-export const APP_VERSION_CODE = 86;
-export const APP_VERSION_NAME = '9.5';
+export const APP_VERSION_CODE = 87;
+export const APP_VERSION_NAME = '9.6';
 export const DEFAULT_API_BASE_URL = 'https://ily-mart.onrender.com/api';
 export const REMOTE_CONFIG_URL = 'https://homly-app.vercel.app/config.json';
 export const DEFAULT_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.ilayangudimart.app';
