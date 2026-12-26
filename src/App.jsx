@@ -271,7 +271,8 @@ const Layout = ({ children, onRefresh }) => {
     const isExemptRoute =
         location.pathname === '/forgot-password' ||
         location.pathname.startsWith('/reset-password') ||
-        location.pathname.startsWith('/admin');
+        location.pathname.startsWith('/admin') ||
+        location.pathname === '/profile';
     const shouldBlock = isMaintenanceMode && !isAdmin && !isExemptRoute;
 
     if (shouldBlock) {

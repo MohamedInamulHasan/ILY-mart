@@ -1,6 +1,7 @@
 import React from 'react';
 import { Wrench, Clock, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -118,6 +119,15 @@ const MaintenanceScreen = ({ isPreview = false, onClose, previewMessage }) => {
                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 font-medium leading-relaxed max-w-[280px] mx-auto">
                     {t('We are currently performing system maintenance. Please check back later!')}
                 </p>
+
+                {!isPreview && (
+                    <Link
+                        to="/profile"
+                        className="inline-flex items-center justify-center text-xs font-semibold text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 underline underline-offset-4 transition-colors"
+                    >
+                        {t('Admin Login')}
+                    </Link>
+                )}
             </motion.div>
         </div>
     );
