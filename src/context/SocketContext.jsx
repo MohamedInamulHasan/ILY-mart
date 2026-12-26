@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import { API_BASE_URL } from '../utils/api';
+import { getApiBaseUrl } from '../utils/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthContext';
 
@@ -11,12 +11,23 @@ export const useSocket = () => useContext(SocketContext);
 export const SocketProvider = ({ children }) => {
     const [socket, setSocket] = useState(null);
     const [isMaintenance, setIsMaintenance] = useState(false);
+    const [apiBaseUrl, setApiBaseUrl] = useState(() => getApiBaseUrl());
     const queryClient = useQueryClient();
     const { user } = useAuth();
 
     useEffect(() => {
+        const handleApiUrlUpdated = (e) => {
+            if (e?.detail) {
+                setApiBaseUrl(e.detail);
+            }
+        };
+        window.addEventListener('api-base-url:updated', handleApiUrlUpdated);
+        return () => window.removeEventListener('api-base-url:updated', handleApiUrlUpdated);
+    }, []);
+
+    useEffect(() => {
         // Get root URL for socket (strip /api)
-        const socketUrl = API_BASE_URL.replace(/\/api$/, '');
+        const socketUrl = apiBaseUrl.replace(/\/api$/, '');
         
         const newSocket = io(socketUrl, {
             transports: ['websocket', 'polling'],
@@ -122,7 +133,7 @@ export const SocketProvider = ({ children }) => {
         setSocket(newSocket);
 
         return () => newSocket.close();
-    }, [queryClient, user?._id]);
+    }, [queryClient, user?._id, apiBaseUrl]);
 
     return (
         <SocketContext.Provider value={{ socket, isMaintenance }}>

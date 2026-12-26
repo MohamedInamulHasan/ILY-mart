@@ -113,6 +113,19 @@ public class FloatingOverlayPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setApiBaseUrl(PluginCall call) {
+        String apiBaseUrl = call.getString("apiBaseUrl", "");
+        if (apiBaseUrl != null && !apiBaseUrl.trim().isEmpty()) {
+            String clean = apiBaseUrl.trim().replaceAll("/+$", "");
+            SharedPreferences prefs = getContext().getSharedPreferences("ILYMartPrefs", Context.MODE_PRIVATE);
+            prefs.edit().putString("api_base_url", clean).apply();
+        }
+        JSObject ret = new JSObject();
+        ret.put("success", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void show(PluginCall call) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

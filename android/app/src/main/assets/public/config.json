@@ -1,0 +1,10 @@
+{
+  "apiBaseUrl": "https://ily-mart.onrender.com/api",
+  "minVersionCode": 86,
+  "latestVersionCode": 86,
+  "latestVersionName": "9.5",
+  "forceUpdate": false,
+  "updateTitle": "Update Available",
+  "updateMessage": "A new version of ILY mart is ready with important fixes and improvements. Please update from Google Play Store.",
+  "playStoreUrl": "https://play.google.com/store/apps/details?id=com.ilayangudimart.app"
+}

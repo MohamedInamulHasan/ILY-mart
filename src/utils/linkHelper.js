@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { openExternalUrlNative, isNativeAndroid } from './floatingOverlay';
+import { getActiveApiBaseUrl } from './remoteConfig';
 
 /**
  * Opens a URL in the system's external browser or native app.
@@ -25,7 +26,7 @@ export const openExternalLink = async (url) => {
     // If short maps link, unshorten to direct coordinates so it never times out
     if (finalUrl.includes('goo.gl') || finalUrl.includes('maps.app')) {
         try {
-            const res = await fetch(`https://ily-mart.onrender.com/api/stores/resolve-map-link?url=${encodeURIComponent(finalUrl)}`);
+            const res = await fetch(`${getActiveApiBaseUrl()}/stores/resolve-map-link?url=${encodeURIComponent(finalUrl)}`);
             const data = await res.json();
             if (data?.resolvedUrl && !data.resolvedUrl.includes('maps.app.goo.gl') && !data.resolvedUrl.includes('goo.gl')) {
                 finalUrl = data.resolvedUrl;

@@ -1566,11 +1566,16 @@ public class FloatingLogoService extends Service {
             return;
         }
         String token = prefs.getString("authToken", null);
+        String apiBaseUrl = prefs.getString("api_base_url", "https://ily-mart.onrender.com/api");
+        if (apiBaseUrl == null || apiBaseUrl.trim().isEmpty() || apiBaseUrl.contains("homly-backend-aash.onrender.com")) {
+            apiBaseUrl = "https://ily-mart.onrender.com/api";
+        }
+        apiBaseUrl = apiBaseUrl.trim().replaceAll("/+$", "");
 
-        JSONArray ordersArray = fetchJsonArray(ORDERS_API_URL, token);
+        JSONArray ordersArray = fetchJsonArray(apiBaseUrl + "/orders", token);
         boolean isDeliveryMode = prefs.getBoolean("delivery_session_active", false);
         boolean isStoreMode = prefs.getBoolean("store_session_active", false) && !isDeliveryMode;
-        JSONArray porterArray = !isStoreMode ? fetchJsonArray(PORTER_API_URL, token) : null;
+        JSONArray porterArray = !isStoreMode ? fetchJsonArray(apiBaseUrl + "/porter", token) : null;
 
         if (ordersArray == null && porterArray == null) {
             return;

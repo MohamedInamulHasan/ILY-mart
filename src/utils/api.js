@@ -1,10 +1,12 @@
 import axios from 'axios';
+import { getActiveApiBaseUrl, registerApiBaseUrlUpdater } from './remoteConfig';
 
 const hostname = window.location.hostname;
 const isProduction = import.meta.env.MODE === 'production';
 
-// Directly connect to the Render production backend
-export const API_BASE_URL = 'https://ily-mart.onrender.com/api';
+// Dynamically resolves active backend URL (updated via remote config if needed)
+export let API_BASE_URL = getActiveApiBaseUrl();
+export const getApiBaseUrl = () => getActiveApiBaseUrl();
 
 if (import.meta.env.DEV) {
     console.log('%c🔗 API Configuration', 'color: #3b82f6; font-weight: bold; font-size: 14px;');
@@ -26,9 +28,15 @@ const api = axios.create({
     withCredentials: true
 });
 
-// Request interceptor - Add Bearer Token and support in-flight deduplication
+registerApiBaseUrlUpdater((nextUrl) => {
+    API_BASE_URL = nextUrl;
+    api.defaults.baseURL = nextUrl;
+});
+
+// Request interceptor - Add Bearer Token and resolve live baseURL
 api.interceptors.request.use(
     (config) => {
+        config.baseURL = getActiveApiBaseUrl();
         const token = localStorage.getItem('authToken') || localStorage.getItem('token');
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;

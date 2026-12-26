@@ -271,3 +271,12 @@ export const requestDeviceLocationPermission = async () => {
         return { granted: false };
     }
 };
+
+export const setOverlayApiBaseUrl = async (apiBaseUrl) => {
+    if (!isNativeAndroid() || !apiBaseUrl) return;
+    try {
+        await FloatingOverlay.setApiBaseUrl({ apiBaseUrl });
+    } catch (err) {
+        console.warn('Error setting overlay API base URL:', err);
+    }
+};

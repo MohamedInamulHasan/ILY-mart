@@ -48,6 +48,8 @@ import { useData } from './context/DataContext';
 import { useAuth } from './context/AuthContext';
 import { initFCM, syncFcmTokenWithUser } from './utils/fcm';
 import MaintenanceScreen from './components/MaintenanceScreen';
+import AppUpdateModal from './components/AppUpdateModal';
+import { APP_VERSION_CODE, fetchRemoteConfig } from './utils/remoteConfig';
 import useBackButton from './utils/useBackButton';
 import { setOverlayAuthToken, hideFloatingOverlay, setOverlayDeliverySessionActive, setOverlayStoreSessionActive } from './utils/floatingOverlay';
 import PrivateRoute from './components/PrivateRoute';
@@ -217,11 +219,54 @@ const Layout = ({ children, onRefresh }) => {
     const { cartItems, deliveryCharge } = useCart();
     const { t } = useLanguage();
     const [showAdminPreview, setShowAdminPreview] = useState(false);
+    const [remoteUpdateConfig, setRemoteUpdateConfig] = useState(null);
+    const [updateDismissed, setUpdateDismissed] = useState(false);
+
+    useEffect(() => {
+        let lastCheck = 0;
+        const checkRemote = async () => {
+            const now = Date.now();
+            if (now - lastCheck < 30000) return;
+            lastCheck = now;
+            const cfg = await fetchRemoteConfig();
+            if (cfg) {
+                setRemoteUpdateConfig(cfg);
+            }
+        };
+        checkRemote();
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+                checkRemote();
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+    }, []);
+
+    const isNativeApp = typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.() === true;
+    const minVerCode = Number(remoteUpdateConfig?.minVersionCode || 0);
+    const latestVerCode = Number(remoteUpdateConfig?.latestVersionCode || 0);
+    const isForcedUpdate = Boolean(
+        isNativeApp &&
+        remoteUpdateConfig &&
+        (remoteUpdateConfig.forceUpdate === true || (minVerCode > 0 && APP_VERSION_CODE < minVerCode))
+    );
+    const isOptionalUpdate = Boolean(
+        isNativeApp &&
+        remoteUpdateConfig &&
+        !isForcedUpdate &&
+        !updateDismissed &&
+        latestVerCode > APP_VERSION_CODE
+    );
 
     const { isMaintenance: isLiveMaintenance } = useSocket();
     const isMaintenanceMode = settings?.maintenanceMode === true || isLiveMaintenance;
     const roles = getUserRoles(user);
     const isAdmin = roles.includes('admin');
+
+    if (isForcedUpdate) {
+        return <AppUpdateModal config={remoteUpdateConfig} isForced={true} />;
+    }
 
     const isExemptRoute =
         location.pathname === '/forgot-password' ||
@@ -279,6 +324,13 @@ const Layout = ({ children, onRefresh }) => {
                 </div>
             )}
 
+            {isOptionalUpdate && (
+                <AppUpdateModal
+                    config={remoteUpdateConfig}
+                    isForced={false}
+                    onDismiss={() => setUpdateDismissed(true)}
+                />
+            )}
             {showMobileFooter && <MobileFooter />}
             {!isAuthPage && <InstallPrompt />}
         </div>
