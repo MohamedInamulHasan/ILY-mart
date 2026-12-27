@@ -1469,23 +1469,21 @@ export const checkMobileAuth = async (req, res, next) => {
 export const saveFcmToken = async (req, res, next) => {
     try {
         const { fcmToken } = req.body;
-        if (!fcmToken) {
+        const cleanToken = typeof fcmToken === 'string' ? fcmToken.trim() : '';
+        if (!cleanToken) {
             return res.status(400).json({ success: false, message: 'FCM token is required' });
         }
 
-        const user = await User.findById(req.user._id);
-        if (!user) {
+        const result = await User.updateOne(
+            { _id: req.user._id },
+            { $addToSet: { fcmTokens: cleanToken, newAppFcmTokens: cleanToken } }
+        );
+        if (result.matchedCount === 0) {
             return res.status(404).json({ success: false, message: 'User not found' });
         }
 
-        if (!user.fcmTokens) {
-            user.fcmTokens = [];
-        }
-
-        if (!user.fcmTokens.includes(fcmToken)) {
-            user.fcmTokens.push(fcmToken);
-            await user.save();
-            console.log(`📲 FCM token registered for user ${user._id}`);
+        if (result.modifiedCount > 0) {
+            console.log(`📲 FCM token registered/verified on new server for user ${req.user._id}`);
         }
 
         res.status(200).json({ success: true, message: 'FCM token saved successfully' });

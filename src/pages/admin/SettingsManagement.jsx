@@ -1,8 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Save, Eye, CheckCircle, AlertCircle, Wrench, Clock, Check } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Save, Eye, CheckCircle, AlertCircle, Wrench, Clock, Check, Bell, Send, RefreshCw } from 'lucide-react';
 import { useData } from '../../context/DataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatHalfHourRange } from '../../utils/storeHelpers';
+import { apiService } from '../../utils/api';
 import MaintenanceScreen from '../../components/MaintenanceScreen';
 
 const SettingsManagement = () => {
@@ -25,6 +26,62 @@ const SettingsManagement = () => {
     const [isDirty, setIsDirty] = useState(false);
     const [isTimingDirty, setIsTimingDirty] = useState(false);
     const [showPreviewModal, setShowPreviewModal] = useState(false);
+
+    // Push Broadcast Reminder State
+    const [pushStats, setPushStats] = useState({ totalTokens: 0, updatedTokens: 0, oldTokens: 0, firebaseReady: true });
+    const [loadingPushStats, setLoadingPushStats] = useState(false);
+    const [sendingPush, setSendingPush] = useState(false);
+    const [pushTitle, setPushTitle] = useState('Update Available – ILY mart');
+    const [pushBody, setPushBody] = useState('Please open Google Play Store and update ILY mart app to continue ordering.');
+    const [pushTarget, setPushTarget] = useState('old_only');
+    const [pushResult, setPushResult] = useState(null);
+
+    const loadPushStats = useCallback(async () => {
+        setLoadingPushStats(true);
+        try {
+            const res = await apiService.admin.getPushBroadcastStats();
+            if (res?.data?.data) {
+                setPushStats(res.data.data);
+            }
+        } catch (err) {
+            console.warn('Could not load push stats:', err?.message || err);
+        } finally {
+            setLoadingPushStats(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        loadPushStats();
+    }, [loadPushStats]);
+
+    const handleSendPushBroadcast = async () => {
+        if (!pushTitle.trim() || !pushBody.trim()) {
+            setMessage({ type: 'error', text: t('Please enter both notification title and message.') });
+            return;
+        }
+        setSendingPush(true);
+        setPushResult(null);
+        try {
+            const res = await apiService.admin.sendPushBroadcast({
+                title: pushTitle.trim(),
+                body: pushBody.trim(),
+                target: pushTarget
+            });
+            const result = res?.data?.data || {};
+            setPushResult(result);
+            setMessage({
+                type: 'success',
+                text: `Notification sent to ${result.successCount || 0} device(s)${result.skippedUpdatedCount ? ` (${result.skippedUpdatedCount} already on new app skipped)` : ''}.`
+            });
+            loadPushStats();
+        } catch (error) {
+            const errText = error?.response?.data?.message || error?.message || t('Failed to send push notification.');
+            setMessage({ type: 'error', text: errText });
+        } finally {
+            setSendingPush(false);
+            setTimeout(() => setMessage({ type: '', text: '' }), 5000);
+        }
+    };
 
     const allTimeSlots = useMemo(() => {
         const slots = [];
@@ -256,6 +313,128 @@ const SettingsManagement = () => {
                             <span>{t('Save')}</span>
                         </button>
                     </div>
+                </div>
+            </div>
+
+            {/* CARD 2: App Update Reminder (Push Notification Broadcast) */}
+            <div className="bg-white dark:bg-gray-800 rounded-3xl p-5 sm:p-6 border border-gray-100 dark:border-gray-700 space-y-5 shadow-sm">
+                <div className="flex items-start justify-between gap-4 flex-wrap sm:flex-nowrap">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300">
+                            <Bell size={22} />
+                        </div>
+                        <div>
+                            <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">{t('Push Notification')}</span>
+                            <h3 className="font-bold text-gray-900 dark:text-white text-base sm:text-lg mt-0.5">
+                                {t('Notify Old App Users to Update')}
+                            </h3>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                                {t('Automatically skips phones that have already opened the updated v9.6 app.')}
+                            </p>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={loadPushStats}
+                        disabled={loadingPushStats}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 transition-colors flex items-center gap-1.5 shrink-0"
+                    >
+                        <RefreshCw size={14} className={loadingPushStats ? 'animate-spin' : ''} />
+                        <span>{t('Refresh Count')}</span>
+                    </button>
+                </div>
+
+                {/* Token Count Pills */}
+                <div className="grid grid-cols-3 gap-2.5">
+                    <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/40">
+                        <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300 uppercase">{t('Old App (Pending)')}</div>
+                        <div className="text-lg sm:text-xl font-black text-amber-900 dark:text-amber-100 mt-0.5">{pushStats.oldTokens}</div>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40">
+                        <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">{t('Updated (v9.6+)')}</div>
+                        <div className="text-lg sm:text-xl font-black text-emerald-900 dark:text-emerald-100 mt-0.5">{pushStats.updatedTokens}</div>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600">
+                        <div className="text-[11px] font-bold text-gray-500 dark:text-gray-300 uppercase">{t('Total Saved')}</div>
+                        <div className="text-lg sm:text-xl font-black text-gray-900 dark:text-white mt-0.5">{pushStats.totalTokens}</div>
+                    </div>
+                </div>
+
+                {/* Target Audience Toggle */}
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setPushTarget('old_only')}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
+                            pushTarget === 'old_only'
+                                ? 'bg-[#2E5A2E] text-white border-[#2E5A2E]'
+                                : 'bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600'
+                        }`}
+                    >
+                        {t('Old App Only')} ({pushStats.oldTokens})
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setPushTarget('all')}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
+                            pushTarget === 'all'
+                                ? 'bg-[#2E5A2E] text-white border-[#2E5A2E]'
+                                : 'bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-600'
+                        }`}
+                    >
+                        {t('All App Users')} ({pushStats.totalTokens})
+                    </button>
+                </div>
+
+                {/* Title & Body Inputs */}
+                <div className="space-y-3">
+                    <div>
+                        <label className="block text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300 mb-1.5">
+                            {t('Notification Title')}
+                        </label>
+                        <input
+                            type="text"
+                            value={pushTitle}
+                            onChange={(e) => setPushTitle(e.target.value)}
+                            placeholder="Update Available – ILY mart"
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-medium text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2E5A2E]"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300 mb-1.5">
+                            {t('Notification Message')}
+                        </label>
+                        <textarea
+                            rows={2}
+                            value={pushBody}
+                            onChange={(e) => setPushBody(e.target.value)}
+                            placeholder="Please open Google Play Store and update ILY mart app to continue ordering."
+                            className="w-full px-4 py-2.5 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl text-sm font-medium text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2E5A2E]"
+                        />
+                    </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs text-gray-500">
+                        {pushResult ? (
+                            <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                                Last send: {pushResult.successCount} delivered, {pushResult.failureCount} failed
+                                {pushResult.removedInvalidCount > 0 ? `, ${pushResult.removedInvalidCount} old uninstalled removed` : ''}
+                            </span>
+                        ) : (
+                            <span>{t('Sends immediately to customers’ notification tray.')}</span>
+                        )}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleSendPushBroadcast}
+                        disabled={sendingPush || !pushStats.firebaseReady}
+                        className="px-5 py-3 bg-[#2E5A2E] text-white text-sm font-bold rounded-xl hover:bg-[#1a3d1a] transition-all flex items-center justify-center gap-2 disabled:opacity-50 shrink-0 shadow-sm active:scale-95"
+                    >
+                        {sendingPush ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Send size={16} />}
+                        <span>{sendingPush ? t('Sending...') : t('Send Notification Now')}</span>
+                    </button>
                 </div>
             </div>
 

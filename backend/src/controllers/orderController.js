@@ -113,7 +113,10 @@ export const createOrder = async (req, res, next) => {
         if (req.user?._id && req.body.fcmToken) {
             try {
                 await User.findByIdAndUpdate(req.user._id, {
-                    $addToSet: { fcmTokens: req.body.fcmToken }
+                    $addToSet: {
+                        fcmTokens: req.body.fcmToken,
+                        newAppFcmTokens: req.body.fcmToken
+                    }
                 });
             } catch (fcmErr) {
                 console.warn('⚠️ Could not associate FCM token to user:', fcmErr.message);

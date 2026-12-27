@@ -92,6 +92,9 @@ const userSchema = new mongoose.Schema({
     fcmTokens: [{
         type: String
     }],
+    newAppFcmTokens: [{
+        type: String
+    }],
     resetPasswordToken: String,
     resetPasswordExpire: Date
 }, {

@@ -267,6 +267,12 @@ export const apiService = {
     settings: {
         get: (key) => deduplicatedGet(`/settings${key ? `/${key}` : ''}`),
         update: (key, value) => api.put(`/settings/${key}`, { value })
+    },
+
+    // Admin Push Broadcast
+    admin: {
+        getPushBroadcastStats: () => api.get('/admin/push-broadcast/stats'),
+        sendPushBroadcast: (data) => api.post('/admin/push-broadcast', data)
     }
 };
 

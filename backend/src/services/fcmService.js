@@ -569,3 +569,185 @@ export const sendStaffPorterStatusNotification = async (booking, status) => {
         console.warn('⚠️ sendStaffPorterStatusNotification error:', err.message);
     }
 };
+
+const collectBroadcastTokens = async () => {
+    const [users, orderTokens] = await Promise.all([
+        User.find({
+            $or: [
+                { 'fcmTokens.0': { $exists: true } },
+                { 'newAppFcmTokens.0': { $exists: true } }
+            ]
+        })
+            .select('fcmTokens newAppFcmTokens')
+            .lean(),
+        Order.distinct('fcmToken', { fcmToken: { $nin: [null, ''] } })
+    ]);
+
+    const allSet = new Set();
+    const updatedSet = new Set();
+
+    users.forEach((u) => {
+        if (Array.isArray(u.fcmTokens)) {
+            u.fcmTokens.forEach((t) => {
+                const clean = typeof t === 'string' ? t.trim() : '';
+                if (clean) allSet.add(clean);
+            });
+        }
+        if (Array.isArray(u.newAppFcmTokens)) {
+            u.newAppFcmTokens.forEach((t) => {
+                const clean = typeof t === 'string' ? t.trim() : '';
+                if (clean) {
+                    updatedSet.add(clean);
+                    allSet.add(clean);
+                }
+            });
+        }
+    });
+
+    if (Array.isArray(orderTokens)) {
+        orderTokens.forEach((t) => {
+            const clean = typeof t === 'string' ? t.trim() : '';
+            if (clean) allSet.add(clean);
+        });
+    }
+
+    const oldTokens = [];
+    for (const token of allSet) {
+        if (!updatedSet.has(token)) {
+            oldTokens.push(token);
+        }
+    }
+
+    return {
+        allTokens: Array.from(allSet),
+        updatedTokens: Array.from(updatedSet),
+        oldTokens
+    };
+};
+
+/**
+ * Get summary counts of saved customer FCM tokens vs tokens already verified on new server (v9.6+)
+ */
+export const getBroadcastPushStats = async () => {
+    if (getApps().length === 0) {
+        initFirebaseAdmin();
+    }
+    const { allTokens, updatedTokens, oldTokens } = await collectBroadcastTokens();
+    return {
+        firebaseReady: getApps().length > 0,
+        totalTokens: allTokens.length,
+        updatedTokens: updatedTokens.length,
+        oldTokens: oldTokens.length
+    };
+};
+
+/**
+ * Send a broadcast push notification to old-app tokens (default) or all saved tokens
+ */
+export const sendBroadcastPushNotification = async ({ title, body, target = 'old_only' }) => {
+    if (getApps().length === 0) {
+        initFirebaseAdmin();
+    }
+    if (getApps().length === 0) {
+        throw new Error(firebaseInitError || 'Firebase Admin is not initialized');
+    }
+
+    const cleanTitle = String(title || '').trim();
+    const cleanBody = String(body || '').trim();
+    if (!cleanTitle || !cleanBody) {
+        throw new Error('Notification title and message are required');
+    }
+
+    const { allTokens, updatedTokens, oldTokens } = await collectBroadcastTokens();
+    const tokens = target === 'all' ? allTokens : oldTokens;
+
+    if (tokens.length === 0) {
+        return {
+            targetedCount: 0,
+            successCount: 0,
+            failureCount: 0,
+            skippedUpdatedCount: target === 'all' ? 0 : updatedTokens.length,
+            removedInvalidCount: 0
+        };
+    }
+
+    const messaging = getMessaging();
+    const batchSize = 500;
+    let successCount = 0;
+    let failureCount = 0;
+    const expiredTokens = [];
+
+    for (let i = 0; i < tokens.length; i += batchSize) {
+        const chunk = tokens.slice(i, i + batchSize);
+        const message = {
+            notification: {
+                title: cleanTitle,
+                body: cleanBody
+            },
+            android: {
+                notification: {
+                    sound: 'default',
+                    priority: 'high',
+                    channelId: 'order_updates',
+                    visibility: 'public',
+                    defaultSound: true,
+                    defaultVibrateTimings: true
+                },
+                priority: 'high',
+                ttl: 60 * 60 * 24 * 7
+            },
+            tokens: chunk
+        };
+
+        const response = await messaging.sendEachForMulticast(message);
+        successCount += response.successCount;
+        failureCount += response.failureCount;
+
+        if (response.failureCount > 0) {
+            response.responses.forEach((resp, idx) => {
+                if (!resp.success) {
+                    const errCode = resp.error?.code;
+                    if (
+                        errCode === 'messaging/invalid-registration-token' ||
+                        errCode === 'messaging/registration-token-not-registered'
+                    ) {
+                        expiredTokens.push(chunk[idx]);
+                    }
+                }
+            });
+        }
+    }
+
+    if (expiredTokens.length > 0) {
+        await Promise.all([
+            User.updateMany(
+                {
+                    $or: [
+                        { fcmTokens: { $in: expiredTokens } },
+                        { newAppFcmTokens: { $in: expiredTokens } }
+                    ]
+                },
+                {
+                    $pull: {
+                        fcmTokens: { $in: expiredTokens },
+                        newAppFcmTokens: { $in: expiredTokens }
+                    }
+                }
+            ),
+            Order.updateMany(
+                { fcmToken: { $in: expiredTokens } },
+                { $set: { fcmToken: null } }
+            )
+        ]);
+    }
+
+    console.log(`📢 Broadcast FCM (${target}): ${successCount} sent, ${failureCount} failed (${expiredTokens.length} invalid removed)`);
+
+    return {
+        targetedCount: tokens.length,
+        successCount,
+        failureCount,
+        skippedUpdatedCount: target === 'all' ? 0 : updatedTokens.length,
+        removedInvalidCount: expiredTokens.length
+    };
+};
